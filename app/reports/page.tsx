@@ -13,6 +13,8 @@ import { distinctColors } from '@/lib/utils/chartColors';
 import ReportsFiltersClient from './ReportsFiltersClient';
 import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
+import { formatMoney } from '@/lib/utils/amount';
+const LONG_DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 export default async function ReportsPage({
   searchParams,
@@ -327,7 +329,7 @@ export default async function ReportsPage({
         />
 
         <div className="list-item-subtitle mt-2">
-          Showing: {from.toLocaleDateString()} – {to.toLocaleDateString()}
+          Showing: {from.toLocaleDateString('en-US', LONG_DATE)} – {to.toLocaleDateString('en-US', LONG_DATE)}
           {accountIds.length > 0 && ` · ${accountIds.length} account${accountIds.length > 1 ? 's' : ''}`}
           {rawCategoryIds.length > 0 && ` · ${rawCategoryIds.length} categor${rawCategoryIds.length > 1 ? 'ies' : 'y'}`}
           {tagIds.length > 0 && ` · ${tagIds.length} tag${tagIds.length > 1 ? 's' : ''}`}
@@ -338,26 +340,26 @@ export default async function ReportsPage({
       </div>
 
       {/* Summary cards */}
-      <div className="flex gap-4 mb-4">
+      <div className="flex gap-4 mb-4 stack-sm">
         <a className="card w-full" style={{ textAlign: 'center', cursor: 'pointer', textDecoration: 'none' }}
           href={buildTxUrl({ type: 'debit' })} target="_blank" rel="noopener noreferrer">
           <div className="list-item-subtitle">Expenses</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--danger)' }}>
-            -${expenseSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatMoney(-expenseSum)}
           </div>
         </a>
         <a className="card w-full" style={{ textAlign: 'center', cursor: 'pointer', textDecoration: 'none' }}
           href={buildTxUrl({ type: 'credit' })} target="_blank" rel="noopener noreferrer">
           <div className="list-item-subtitle">Income</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--success)' }}>
-            +${incomeSum.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatMoney(incomeSum, { signed: true })}
           </div>
         </a>
         <a className="card w-full" style={{ textAlign: 'center', cursor: 'pointer', textDecoration: 'none' }}
           href={buildTxUrl()} target="_blank" rel="noopener noreferrer">
           <div className="list-item-subtitle">Net</div>
           <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: net >= 0 ? 'var(--success)' : 'var(--danger)' }}>
-            {net >= 0 ? '+' : '-'}${Math.abs(net).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatMoney(net, { signed: true })}
           </div>
         </a>
       </div>
@@ -381,7 +383,7 @@ export default async function ReportsPage({
         />
       </div>
 
-      <div className="flex gap-4 mb-4">
+      <div className="flex gap-4 mb-4 stack-sm">
         {/* Category Pie Chart */}
         <div className="card w-full">
           <h2 className="card-title">Spending by {groupBy === 'parent' ? 'Group' : 'Category'}</h2>
@@ -409,7 +411,7 @@ export default async function ReportsPage({
                         <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: cat.categoryColor || '#94a3b8' }} />
                         <span style={{ fontWeight: 500 }}>{cat.categoryName || 'Uncategorized'}</span>
                       </div>
-                      <span style={{ fontWeight: 600 }}>${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      <span style={{ fontWeight: 600 }}>{formatMoney(total)}</span>
                     </div>
                     <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--bg)', borderRadius: '4px', overflow: 'hidden' }}>
                       <div style={{ width: `${percentage}%`, height: '100%', backgroundColor: cat.categoryColor || '#94a3b8' }} />
@@ -437,7 +439,7 @@ export default async function ReportsPage({
                   href={buildTxUrl({ accountIds: String(acc.accountId), type: 'debit' })} target="_blank" rel="noopener noreferrer">
                   <div className="flex justify-between items-center mb-1">
                     <span style={{ fontWeight: 500 }}>{acc.accountName}</span>
-                    <span style={{ fontWeight: 600 }}>${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    <span style={{ fontWeight: 600 }}>{formatMoney(total)}</span>
                   </div>
                   <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--bg)', borderRadius: '4px', overflow: 'hidden' }}>
                     <div style={{ width: `${percentage}%`, height: '100%', backgroundColor: 'var(--primary)' }} />

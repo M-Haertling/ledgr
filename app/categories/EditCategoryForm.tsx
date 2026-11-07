@@ -11,7 +11,9 @@ export default function EditCategoryForm({
   category,
   parentOptions,
   updateAction,
+  actions,
 }: {
+  actions?: React.ReactNode;
   category: Category;
   parentOptions: ParentOption[];
   updateAction: (formData: FormData) => Promise<void>;
@@ -21,7 +23,7 @@ export default function EditCategoryForm({
 
   if (!editing) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between w-full gap-3">
         <div className="flex items-center gap-2">
           {category.color && (
             <div
@@ -30,15 +32,18 @@ export default function EditCategoryForm({
           )}
           <div className="list-item-title">{category.name}</div>
         </div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => setEditing(true)}
-          title="Rename"
-          aria-label={`Edit ${category.name}`}
-        >
-          <Icon name="edit" />
-        </button>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setEditing(true)}
+            title="Edit"
+            aria-label={`Edit ${category.name}`}
+          >
+            <Icon name="edit" />
+          </button>
+          {actions}
+        </div>
       </div>
     );
   }

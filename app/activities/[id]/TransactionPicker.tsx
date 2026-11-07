@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect } from 'react';
 import { linkTransaction, unlinkTransaction, getTransactionsForPicker } from '@/lib/actions/activities';
 import { formatDate } from '@/lib/utils/date';
-import { formatCost } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import Modal from '@/app/components/Modal';
 
 type Transaction = {
@@ -11,6 +11,7 @@ type Transaction = {
   date: Date;
   description: string;
   amount: string;
+  isCredit: boolean;
   account: { name: string };
 };
 
@@ -107,8 +108,8 @@ export default function TransactionPicker({
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', flexShrink: 0 }}>
                     {tx.account.name}
                   </span>
-                  <span style={{ fontWeight: 600, flexShrink: 0, fontSize: '0.875rem' }}>
-                    {formatCost(parseFloat(tx.amount))}
+                  <span className={moneyClass(tx.isCredit)} style={{ fontWeight: 600, flexShrink: 0, fontSize: '0.875rem' }}>
+                    {formatMoney(tx.amount, { isCredit: tx.isCredit })}
                   </span>
                 </button>
               );

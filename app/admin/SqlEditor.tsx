@@ -73,8 +73,7 @@ export default function SqlEditor() {
               <button
                 key={table}
                 onClick={() => setQuery(`SELECT * FROM ${table} LIMIT 50;`)}
-                className="btn"
-                style={{ fontSize: '0.8rem', padding: '0.25rem 0.625rem' }}
+                className="btn btn-secondary btn-sm"
               >
                 {table}
               </button>

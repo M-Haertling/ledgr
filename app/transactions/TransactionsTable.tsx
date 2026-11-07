@@ -12,6 +12,7 @@ import TransferLinkPicker from './TransferLinkPicker';
 import ActivityPickerDialog from './ActivityPickerDialog';
 import { getTransactionSplits, type SplitItem } from '@/lib/actions/transactions';
 import { formatDate } from '@/lib/utils/date';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
 
 function normalizeDesc(desc: string): string {
   return desc
@@ -226,8 +227,7 @@ export default function TransactionsTable({
             Add to activity…
           </button>
           <button
-            className="btn btn-sm"
-            style={{ border: '1px solid var(--border)' }}
+            className="btn btn-secondary btn-sm"
             onClick={() => setSelected(new Set())}
           >
             Clear
@@ -316,7 +316,7 @@ export default function TransactionsTable({
                   {isLineItem && tx.splitParent && (
                     <div
                       style={{ fontSize: '0.7rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                      title={`Line item of ${tx.splitParent.description} ($${Math.abs(Number(tx.splitParent.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
+                      title={`Line item of ${tx.splitParent.description} (${formatMoney(tx.splitParent.amount)})`}
                     >
                       part of {tx.splitParent.description}
                     </div>
@@ -350,8 +350,8 @@ export default function TransactionsTable({
                   />
                 </td>
                 <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  <span style={{ color: tx.isCredit ? 'var(--success)' : 'inherit' }}>
-                    {tx.isCredit ? '+' : '-'}${Math.abs(Number(tx.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <span className={moneyClass(tx.isCredit)}>
+                    {formatMoney(tx.amount, { isCredit: tx.isCredit })}
                   </span>
                 </td>
                 <td>
@@ -410,8 +410,8 @@ export default function TransactionsTable({
                           {item.category?.name ?? 'Uncategorized'}
                         </td>
                         <td />
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          {tx.isCredit ? '+' : '-'}${Math.abs(Number(item.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <td className={moneyClass(tx.isCredit)} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          {formatMoney(item.amount, { isCredit: tx.isCredit })}
                         </td>
                         <td style={{ textAlign: 'center', color: 'var(--text-muted)' }} title={item.notes ?? ''}>
                           {item.notes ? <Icon name="note" size={13} /> : ''}

@@ -130,7 +130,7 @@ export default async function TransactionsPage({
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
+      <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
         <h1>Transactions <span style={{ color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 400 }}>({Number(total).toLocaleString()})</span></h1>
         <div className="flex gap-2">
           <form action={async () => {

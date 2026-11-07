@@ -4,8 +4,9 @@ import { useState, useTransition } from 'react';
 import { updateActivityUpdate, deleteActivityUpdate, unlinkTransaction } from '@/lib/actions/activities';
 import TransactionPicker from './TransactionPicker';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import { formatDate } from '@/lib/utils/date';
-import { sumTransactionCost, transactionCost, formatCost } from '@/lib/utils/amount';
+import { formatLongDate, formatRowDate } from '@/lib/utils/date';
+import Icon from '@/app/components/Icon';
+import { sumTransactionCost, formatMoney, moneyClass } from '@/lib/utils/amount';
 
 const STATUS_OPTIONS = ['', 'TODO', 'Planning', 'Started', 'Finished'];
 
@@ -62,7 +63,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
       <div className="flex gap-2" style={{ alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
         <div className="flex gap-2" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            {formatDate(update.date, { year: 'numeric', month: 'short', day: 'numeric' })}
+            {formatLongDate(update.date)}
           </span>
           {update.newStatus && (
             <span
@@ -78,20 +79,29 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
           )}
           {update.updateTransactions.length > 0 && (
             <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              {formatCost(updateCost)}
+              {formatMoney(updateCost)}
             </span>
           )}
         </div>
         {!editing && (
-          <div className="flex gap-2">
+          <div className="row-actions">
             <button
-              className="btn btn-sm"
-              style={{ border: '1px solid var(--border)' }}
+              type="button"
+              className="icon-btn"
+              title="Edit"
+              aria-label="Edit update"
               onClick={() => setEditing(true)}
             >
-              Edit
+              <Icon name="edit" />
             </button>
-            <ConfirmDeleteButton action={handleDelete} disabled={isPending} />
+            <ConfirmDeleteButton
+              action={handleDelete}
+              disabled={isPending}
+              className="icon-btn icon-btn-danger"
+              label={<Icon name="trash" />}
+              confirmLabel="Delete?"
+              title="Delete (click twice)"
+            />
           </div>
         )}
       </div>
@@ -131,7 +141,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
             <button type="submit" className="btn btn-primary btn-sm" disabled={isPending}>
               {isPending ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className="btn btn-sm" style={{ border: '1px solid var(--border)' }} onClick={() => setEditing(false)}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
@@ -151,16 +161,16 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
                 className="flex gap-2"
                 style={{ alignItems: 'center', fontSize: '0.8rem', padding: '0.375rem 0.5rem', background: 'var(--bg)', borderRadius: '0.375rem', border: '1px solid var(--border)' }}
               >
-                <span style={{ color: 'var(--text-muted)' }}>{formatDate(transaction.date)}</span>
+                <span style={{ color: 'var(--text-muted)' }}>{formatRowDate(transaction.date)}</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{transaction.description}</span>
                 <span style={{ color: 'var(--text-muted)' }}>{transaction.account.name}</span>
-                <span style={{ fontWeight: 600 }}>{formatCost(transactionCost(transaction))}</span>
+                <span className={moneyClass(transaction.isCredit)} style={{ fontWeight: 600 }}>{formatMoney(transaction.amount, { isCredit: transaction.isCredit })}</span>
                 <ConfirmDeleteButton
                   action={unlinkTransaction.bind(null, update.id, transaction.id)}
-                  label="✕"
-                  confirmLabel="✕"
-                  style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                  title="Remove"
+                  className="icon-btn icon-btn-danger"
+                  label={<Icon name="trash" />}
+                  confirmLabel="Remove?"
+                  title="Remove from update (click twice)"
                 />
               </div>
             ))}
@@ -169,8 +179,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
       )}
 
       <button
-        className="btn btn-sm"
-        style={{ border: '1px solid var(--border)' }}
+        className="btn btn-secondary btn-sm"
         onClick={() => setShowPicker(true)}
       >
         Link Transactions

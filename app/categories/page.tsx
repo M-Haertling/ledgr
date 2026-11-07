@@ -54,10 +54,8 @@ export default async function CategoriesPage() {
                     category={parent}
                     parentOptions={[]}
                     updateAction={updateCategory.bind(null, parent.id)}
+                    actions={<ConfirmDeleteButton action={deleteCategory.bind(null, parent.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
                   />
-                  <div className="flex gap-2">
-                    <ConfirmDeleteButton action={deleteCategory.bind(null, parent.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />
-                  </div>
                 </div>
                 {parent.children.map((child) => (
                   <div key={child.id} className="list-item" style={{ paddingLeft: '2rem' }}>
@@ -65,10 +63,8 @@ export default async function CategoriesPage() {
                       category={child}
                       parentOptions={parentOptions}
                       updateAction={updateCategory.bind(null, child.id)}
+                      actions={<ConfirmDeleteButton action={deleteCategory.bind(null, child.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
                     />
-                    <div className="flex gap-2">
-                      <ConfirmDeleteButton action={deleteCategory.bind(null, child.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />
-                    </div>
                   </div>
                 ))}
               </div>
@@ -87,10 +83,8 @@ export default async function CategoriesPage() {
                       category={category}
                       parentOptions={parentOptions}
                       updateAction={updateCategory.bind(null, category.id)}
+                      actions={<ConfirmDeleteButton action={deleteCategory.bind(null, category.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
                     />
-                    <div className="flex gap-2">
-                      <ConfirmDeleteButton action={deleteCategory.bind(null, category.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />
-                    </div>
                   </div>
                 ))}
               </>

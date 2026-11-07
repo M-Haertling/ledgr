@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { formatMoney } from '@/lib/utils/amount';
 
 // Data key for a category column. Uncategorized (id null) maps to 'null'.
 function categoryKey(cat: { id: number | null }): string {
@@ -93,7 +94,7 @@ export default function SpendingByCategoryChart({
               borderRadius: '6px',
             }}
             labelStyle={{ color: 'var(--text)' }}
-            formatter={(value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+            formatter={(value) => formatMoney(Number(value))}
           />
           {categories.map((cat) => {
             const dataKey = categoryKey(cat);

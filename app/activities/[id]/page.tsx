@@ -11,8 +11,9 @@ import UpdateCard from './UpdateCard';
 import { removeTransactionFromActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import { mergeActivityTransactions } from '@/lib/api/activities';
-import { transactionCost, formatCost } from '@/lib/utils/amount';
-import { formatDate } from '@/lib/utils/date';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import Icon from '@/app/components/Icon';
+import { formatLongDate, formatRowDate } from '@/lib/utils/date';
 
 const STATUS_COLORS: Record<string, string> = {
   TODO: '#94a3b8',
@@ -104,25 +105,25 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
             return (
               <span>
                 Spent:{' '}
-                <span style={{ fontWeight: 600, color: over ? 'var(--danger)' : 'var(--success)' }}>
-                  {formatCost(totalCost)}
+                <span style={{ fontWeight: 600, color: over ? 'var(--status-over)' : 'var(--status-ok)' }}>
+                  {formatMoney(totalCost)}
                 </span>
                 {' / '}
-                <span style={{ color: 'var(--text)' }}>${budget.toFixed(2)} budget</span>
+                <span style={{ color: 'var(--text)' }}>{formatMoney(budget)} budget</span>
                 {' '}
-                <span style={{ color: over ? 'var(--danger)' : 'var(--success)' }}>
-                  ({over ? '+' : '-'}${Math.abs(totalCost - budget).toFixed(2)} {over ? 'over' : 'under'})
+                <span style={{ color: over ? 'var(--status-over)' : 'var(--status-ok)' }}>
+                  ({formatMoney(Math.abs(totalCost - budget))} {over ? 'over' : 'under'})
                 </span>
               </span>
             );
           })() : (
-            <span style={{ fontWeight: 600, color: 'var(--text)' }}>Total: {formatCost(totalCost)}</span>
+            <span style={{ fontWeight: 600, color: 'var(--text)' }}>Total: {formatMoney(totalCost)}</span>
           )}
           {startDate && (
-            <span>Started: <span style={{ color: 'var(--text)' }}>{formatDate(startDate)}</span></span>
+            <span>Started: <span style={{ color: 'var(--text)' }}>{formatLongDate(startDate)}</span></span>
           )}
           {endDate && (
-            <span>Finished: <span style={{ color: 'var(--text)' }}>{formatDate(endDate)}</span></span>
+            <span>Finished: <span style={{ color: 'var(--text)' }}>{formatLongDate(endDate)}</span></span>
           )}
         </div>
         <EditActivityForm activity={activity} />
@@ -147,7 +148,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
               {uniqueTransactions.map(({ transaction, direct }) => (
                 <tr key={transaction.id}>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {formatDate(transaction.date)}
+                    {formatRowDate(transaction.date)}
                   </td>
                   <td>{transaction.description}</td>
                   <td className="text-muted">{transaction.account.name}</td>
@@ -156,18 +157,20 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
                       {direct ? 'Direct' : 'Update'}
                     </span>
                   </td>
-                  <td style={{ textAlign: 'right', fontWeight: 500 }}>
-                    {formatCost(transactionCost(transaction))}
+                  <td className={moneyClass(transaction.isCredit)} style={{ textAlign: 'right', fontWeight: 500 }}>
+                    {formatMoney(transaction.amount, { isCredit: transaction.isCredit })}
                   </td>
-                  <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <td>
                     {direct && (
-                      <ConfirmDeleteButton
-                        action={removeTransactionFromActivity.bind(null, activityId, transaction.id)}
-                        label="✕"
-                        confirmLabel="✕"
-                        style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                        title="Remove from activity"
-                      />
+                      <div className="row-actions">
+                        <ConfirmDeleteButton
+                          action={removeTransactionFromActivity.bind(null, activityId, transaction.id)}
+                          className="icon-btn icon-btn-danger"
+                          label={<Icon name="trash" />}
+                          confirmLabel="Remove?"
+                          title="Remove from activity (click twice)"
+                        />
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -177,7 +180,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
               <tr>
                 <td colSpan={4} style={{ fontWeight: 600, paddingTop: '0.75rem' }}>Total</td>
                 <td style={{ textAlign: 'right', fontWeight: 700, paddingTop: '0.75rem' }}>
-                  {formatCost(totalCost)}
+                  {formatMoney(totalCost)}
                 </td>
                 <td></td>
               </tr>

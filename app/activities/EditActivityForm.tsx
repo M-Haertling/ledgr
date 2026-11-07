@@ -25,8 +25,7 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
         <div style={{ flex: 1 }}>
           <button
             onClick={() => setEditing(true)}
-            className="btn btn-sm"
-            style={{ border: '1px solid var(--border)' }}
+            className="btn btn-secondary btn-sm"
           >
             Edit
           </button>
@@ -106,7 +105,7 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
         <button type="submit" className="btn btn-primary btn-sm" disabled={isPending}>
           {isPending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" className="btn btn-sm" style={{ border: '1px solid var(--border)' }} onClick={() => setEditing(false)}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
           Cancel
         </button>
       </div>

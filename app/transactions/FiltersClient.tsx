@@ -161,8 +161,8 @@ export default function FiltersClient({
           </label>
         </div>
         <div className="flex gap-2 mb-4">
-          <button type="button" className="btn btn-secondary" onClick={handleFilter}>Filter</button>
-          <button type="button" className="btn btn-secondary" onClick={handleClear}>Clear</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleFilter}>Filter</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={handleClear}>Clear</button>
         </div>
       </div>
 

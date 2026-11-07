@@ -6,6 +6,7 @@ import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { deleteUpload } from '@/lib/actions/uploads';
 import { formatDate } from '@/lib/utils/date';
+import { formatMoney } from '@/lib/utils/amount';
 
 export type UploadRow = {
   id: number;
@@ -32,8 +33,7 @@ export type UploadRow = {
 
 const COLUMN_COUNT = 9;
 
-const money = (n: number) =>
-  n.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+const money = (n: number) => formatMoney(n);
 
 function dateRange(min: string | null, max: string | null) {
   if (!min || !max) return null;

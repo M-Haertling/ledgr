@@ -1,4 +1,5 @@
 'use client';
+import { formatMoney } from '@/lib/utils/amount';
 
 import {
   PieChart,
@@ -61,7 +62,7 @@ export default function CategoryPieChart({
               <Cell key={`cell-${index}`} fill={entry.color} />
             ))}
           </Pie>
-          <Tooltip formatter={(value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
+          <Tooltip formatter={(value) => formatMoney(Number(value))} />
         </PieChart>
       </ResponsiveContainer>
     </div>

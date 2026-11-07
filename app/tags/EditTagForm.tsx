@@ -8,7 +8,9 @@ type Tag = { id: number; name: string };
 export default function EditTagForm({
   tag,
   updateAction,
+  actions,
 }: {
+  actions?: React.ReactNode;
   tag: Tag;
   updateAction: (formData: FormData) => Promise<void>;
 }) {
@@ -16,17 +18,20 @@ export default function EditTagForm({
 
   if (!editing) {
     return (
-      <div className="flex items-center gap-3">
+      <div className="flex items-center justify-between w-full gap-3">
         <div className="list-item-title">#{tag.name}</div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => setEditing(true)}
-          title="Rename"
-          aria-label={`Rename ${tag.name}`}
-        >
-          <Icon name="edit" />
-        </button>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setEditing(true)}
+            title="Edit"
+            aria-label={`Edit ${tag.name}`}
+          >
+            <Icon name="edit" />
+          </button>
+          {actions}
+        </div>
       </div>
     );
   }

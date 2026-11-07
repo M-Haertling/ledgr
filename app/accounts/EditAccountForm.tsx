@@ -8,7 +8,7 @@ import { ACCOUNT_TYPES, accountTypeLabel } from '@/lib/utils/accountType';
 
 type Account = { id: number; name: string; type: string };
 
-const ROW_COLUMNS = 'minmax(0, 1fr) auto 160px auto';
+const ROW_COLUMNS = 'minmax(0, 1fr) 160px auto';
 
 export default function EditAccountForm({
   account,
@@ -74,15 +74,6 @@ export default function EditAccountForm({
         <div className="list-item-title">{account.name}</div>
         <div className="list-item-subtitle">{typeLabel}</div>
       </div>
-      <button
-        type="button"
-        className="icon-btn"
-        onClick={() => setEditing(true)}
-        title="Edit"
-        aria-label={`Edit ${account.name}`}
-      >
-        <Icon name="edit" />
-      </button>
       <div style={{
         fontSize: '0.8rem',
         textAlign: 'center',
@@ -103,13 +94,24 @@ export default function EditAccountForm({
           'No transactions'
         )}
       </div>
-      <ConfirmDeleteButton
-        action={deleteAction}
-        className="icon-btn icon-btn-danger"
-        label={<Icon name="trash" />}
-        confirmLabel="Delete?"
-        title="Delete account (click twice)"
-      />
+      <div className="row-actions">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => setEditing(true)}
+          title="Edit"
+          aria-label={`Edit ${account.name}`}
+        >
+          <Icon name="edit" />
+        </button>
+        <ConfirmDeleteButton
+          action={deleteAction}
+          className="icon-btn icon-btn-danger"
+          label={<Icon name="trash" />}
+          confirmLabel="Delete?"
+          title="Delete account (click twice)"
+        />
+      </div>
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import Icon from '@/app/components/Icon';
 import { useState, useTransition } from 'react';
 import { formatDate } from '@/lib/utils/date';
-import { formatCost } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import Modal from '@/app/components/Modal';
 
 type PairedTransaction = {
@@ -102,8 +102,8 @@ export default function TransferLinkPicker({
                 </div>
                 <div style={{ marginBottom: '0.75rem' }}>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Amount</div>
-                  <div style={{ fontWeight: 600, color: isCredit ? 'var(--success)' : 'var(--danger)' }}>
-                    {isCredit ? '+' : '-'}{formatCost(Math.abs(Number(amount)))}
+                  <div className={moneyClass(isCredit)} style={{ fontWeight: 600 }}>
+                    {formatMoney(amount, { isCredit })}
                   </div>
                 </div>
                 <div style={{ marginBottom: '0.75rem' }}>
@@ -131,8 +131,8 @@ export default function TransferLinkPicker({
                 </div>
                 <div style={{ marginBottom: '0.75rem' }}>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Amount</div>
-                  <div style={{ fontWeight: 600, color: pairTransaction.isCredit ? 'var(--success)' : 'var(--danger)' }}>
-                    {pairTransaction.isCredit ? '+' : '-'}{formatCost(Math.abs(Number(pairTransaction.amount)))}
+                  <div className={moneyClass(pairTransaction.isCredit)} style={{ fontWeight: 600 }}>
+                    {formatMoney(pairTransaction.amount, { isCredit: pairTransaction.isCredit })}
                   </div>
                 </div>
                 <div style={{ marginBottom: '0.75rem' }}>

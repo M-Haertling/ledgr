@@ -108,7 +108,7 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
           <a
             href={`/api/backup?table=${exportTable}`}
             download
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary"
           >
             Download CSV
           </a>
@@ -123,7 +123,7 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
           and restored in dependency order automatically.
         </p>
         <div className="flex gap-2 items-center" style={{ flexWrap: 'wrap' }}>
-          <label className={`btn btn-primary btn-sm ${bulkLoading ? 'disabled' : ''}`} style={{ cursor: bulkLoading ? 'not-allowed' : 'pointer' }}>
+          <label className={`btn btn-primary ${bulkLoading ? 'disabled' : ''}`} style={{ cursor: bulkLoading ? 'not-allowed' : 'pointer' }}>
             {bulkLoading ? 'Restoring…' : 'Select Directory'}
             <input
               type="file"
@@ -171,7 +171,7 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
               <option key={t.key} value={t.key}>{t.label}</option>
             ))}
           </select>
-          <label className={`btn btn-secondary btn-sm ${restoreLoading ? 'disabled' : ''}`} style={{ cursor: restoreLoading ? 'not-allowed' : 'pointer' }}>
+          <label className={`btn btn-secondary ${restoreLoading ? 'disabled' : ''}`} style={{ cursor: restoreLoading ? 'not-allowed' : 'pointer' }}>
             {restoreLoading ? 'Restoring…' : 'Upload CSV'}
             <input
               type="file"

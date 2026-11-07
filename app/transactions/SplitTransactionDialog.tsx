@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { splitTransaction, unsplitTransaction, getTransactionSplits } from '@/lib/actions/transactions';
 import Modal from '@/app/components/Modal';
-import { formatCost } from '@/lib/utils/amount';
+import { formatMoney } from '@/lib/utils/amount';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 
@@ -130,8 +130,7 @@ export default function SplitTransactionDialog({
     });
   };
 
-  const fmt = (cents: number) =>
-    `${cents < 0 ? '-' : ''}$${Math.abs(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmt = (cents: number) => formatMoney(cents / 100);
 
   return (
     <Modal
@@ -165,7 +164,7 @@ export default function SplitTransactionDialog({
       }
     >
       <p className="text-muted" style={{ marginTop: 0, marginBottom: '1rem', fontSize: '0.85rem' }}>
-        {parentDescription} · total {formatCost(Number(parentAmount))}
+        {parentDescription} · total {formatMoney(Number(parentAmount))}
       </p>
 
       {!loaded ? (

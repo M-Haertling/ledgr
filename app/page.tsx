@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { transactions } from '@/lib/db/schema';
 import { sql, and, eq, ne, gte, lte } from 'drizzle-orm';
 import Link from 'next/link';
+import { formatMoney } from '@/lib/utils/amount';
 
 export default async function Home() {
   const now = new Date();
@@ -43,13 +44,13 @@ export default async function Home() {
         <div className="card">
           <div className="list-item-subtitle">Net Balance</div>
           <div style={{ fontSize: '2rem', fontWeight: 'bold', color: balance >= 0 ? 'var(--success)' : 'var(--danger)' }}>
-            {balance >= 0 ? '+' : '-'}${Math.abs(balance).toFixed(2)}
+            {formatMoney(balance, { signed: true })}
           </div>
         </div>
         <div className="card">
           <div className="list-item-subtitle">Spent This Month</div>
           <div style={{ fontSize: '2rem', fontWeight: 'bold' }}>
-            ${spent.toFixed(2)}
+            {formatMoney(spent)}
           </div>
         </div>
       </div>

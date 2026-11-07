@@ -9,7 +9,7 @@ import {
   type TransferCandidate,
 } from '@/lib/actions/transactions';
 import { formatDate } from '@/lib/utils/date';
-import { formatCost } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import Modal from '@/app/components/Modal';
 
 export default function TypePicker({
@@ -141,8 +141,8 @@ export default function TypePicker({
                           <span className="badge">{c.account.name}</span>
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          <span style={{ color: c.isCredit ? 'var(--success)' : 'var(--danger)' }}>
-                            {c.isCredit ? '+' : '-'}{formatCost(Math.abs(Number(c.amount)))}
+                          <span className={moneyClass(c.isCredit)}>
+                            {formatMoney(c.amount, { isCredit: c.isCredit })}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>

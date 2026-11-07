@@ -6,7 +6,7 @@ import { deleteActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { formatDate } from '@/lib/utils/date';
-import { formatCost } from '@/lib/utils/amount';
+import { formatMoney } from '@/lib/utils/amount';
 
 const STATUS_COLORS: Record<string, string> = {
   TODO: '#94a3b8',
@@ -278,14 +278,14 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
                     <td style={{ whiteSpace: 'nowrap', fontSize: '0.875rem' }}>{fmt(a.endDate)}</td>
                     <td style={{ textAlign: 'right' }}>{a.updateCount}</td>
                     <td style={{ textAlign: 'right' }}>
-                      {a.budget != null ? formatCost(a.budget) : <span className="text-muted">—</span>}
+                      {a.budget != null ? formatMoney(a.budget) : <span className="text-muted">—</span>}
                     </td>
                     <td style={{ textAlign: 'right', fontWeight: 500 }}>
                       {a.budget != null ? (
-                        <span style={{ color: a.totalCost > a.budget ? 'var(--danger)' : 'var(--success)' }}>
-                          {formatCost(a.totalCost)}
+                        <span style={{ color: a.totalCost > a.budget ? 'var(--status-over)' : 'var(--status-ok)' }}>
+                          {formatMoney(a.totalCost)}
                         </span>
-                      ) : formatCost(a.totalCost)}
+                      ) : formatMoney(a.totalCost)}
                     </td>
                     <td>
                       <div className="row-actions">

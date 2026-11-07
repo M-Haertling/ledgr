@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { transactionCost, sumTransactionCost, formatCost } from '@/lib/utils/amount';
+import { transactionCost, sumTransactionCost, formatMoney, moneyClass } from '@/lib/utils/amount';
 
 describe('transactionCost', () => {
   it('treats a debit as a positive cost', () => {
@@ -28,17 +28,37 @@ describe('sumTransactionCost', () => {
   });
 });
 
-describe('formatCost', () => {
-  it('formats a positive cost', () => {
-    expect(formatCost(12.3)).toBe('$12.30');
+describe('formatMoney', () => {
+  it('formats with thousands separators', () => {
+    expect(formatMoney(12.3)).toBe('$12.30');
+    expect(formatMoney(3416.49)).toBe('$3,416.49');
   });
 
-  it('groups thousands', () => {
-    expect(formatCost(3416.49)).toBe('$3,416.49');
-    expect(formatCost(-1234567.5)).toBe('-$1,234,567.50');
+  it('puts the sign ahead of the dollar sign', () => {
+    expect(formatMoney(-1078.23)).toBe('−$1,078.23');
+    expect(formatMoney(-1234567.5)).toBe('−$1,234,567.50');
   });
 
-  it('puts the sign ahead of the currency symbol for a negative cost', () => {
-    expect(formatCost(-12.3)).toBe('-$12.30');
+  it('adds + only when signed', () => {
+    expect(formatMoney(3000, { signed: true })).toBe('+$3,000.00');
+    expect(formatMoney(3000)).toBe('$3,000.00');
+    expect(formatMoney(0, { signed: true })).toBe('$0.00');
+  });
+
+  it('takes direction from isCredit for unsigned magnitudes', () => {
+    expect(formatMoney('77.93', { isCredit: false })).toBe('−$77.93');
+    expect(formatMoney('77.93', { isCredit: true })).toBe('+$77.93');
+  });
+
+  it('accepts numeric strings and tolerates junk', () => {
+    expect(formatMoney('1500.00')).toBe('$1,500.00');
+    expect(formatMoney('abc')).toBe('$0.00');
+  });
+});
+
+describe('moneyClass', () => {
+  it('maps direction to a color class', () => {
+    expect(moneyClass(true)).toBe('money-in');
+    expect(moneyClass(false)).toBe('money-out');
   });
 });

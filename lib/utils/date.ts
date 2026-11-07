@@ -61,3 +61,13 @@ export function formatDate(
   if (isNaN(d.getTime())) return '';
   return d.toLocaleDateString('en-US', { timeZone: 'UTC', ...options });
 }
+
+/** Date style for row data (tables, pickers, lists): `4/1/2026`. */
+export function formatRowDate(value: Date | string | null | undefined): string {
+  return formatDate(value);
+}
+
+/** Date style for headings, feed entries and prose: `Mar 15, 2026`. */
+export function formatLongDate(value: Date | string | null | undefined): string {
+  return formatDate(value, { year: 'numeric', month: 'short', day: 'numeric' });
+}

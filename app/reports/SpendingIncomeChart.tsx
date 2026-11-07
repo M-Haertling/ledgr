@@ -1,4 +1,5 @@
 'use client';
+import { formatMoney } from '@/lib/utils/amount';
 
 import {
   BarChart,
@@ -55,8 +56,8 @@ export default function SpendingIncomeChart({
         <BarChart data={data} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-          <YAxis tickFormatter={(v) => `$${v.toLocaleString()}`} tick={{ fontSize: 12 }} />
-          <Tooltip formatter={(value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />
+          <YAxis tickFormatter={(v) => formatMoney(Number(v)).replace(/\.00$/, '')} tick={{ fontSize: 12 }} />
+          <Tooltip formatter={(value) => formatMoney(Number(value))} />
           <Legend itemSorter={null} />
           <Bar
             dataKey="income"

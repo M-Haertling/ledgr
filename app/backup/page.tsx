@@ -32,7 +32,7 @@ export default function BackupRestorePage() {
           Download all {TABLES.length} tables as a single ZIP file with standard CSV filenames, ready to restore
           on any instance.
         </p>
-        <a href="/api/backup/bulk" download className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }}>
+        <a href="/api/backup/bulk" download className="btn btn-primary" style={{ alignSelf: 'flex-start' }}>
           Download All (ZIP)
         </a>
       </div>

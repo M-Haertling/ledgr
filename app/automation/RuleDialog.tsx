@@ -5,7 +5,7 @@ import Modal from '@/app/components/Modal';
 import CategorySelectOptions from './CategorySelectOptions';
 import { previewRule, saveRule, type RulePreview, type SaveRuleResult } from '@/lib/actions/rules';
 import { formatDate } from '@/lib/utils/date';
-import { formatCost, transactionCost } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
 
 export type CategoryOption = { id: number; name: string; isParent?: boolean; indent?: boolean };
 export type NamedOption = { id: number; name: string };
@@ -155,7 +155,7 @@ export default function RuleDialog({
                       <li key={s.id}>
                         <span className="rule-preview-date">{formatDate(s.date)}</span>
                         <span className="rule-preview-desc" title={s.description}>{s.description}</span>
-                        <span className="rule-preview-amount">{formatCost(transactionCost(s))}</span>
+                        <span className={`rule-preview-amount ${moneyClass(s.isCredit)}`}>{formatMoney(s.amount, { isCredit: s.isCredit })}</span>
                       </li>
                     ))}
                   </ul>
