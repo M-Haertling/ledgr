@@ -121,13 +121,13 @@ Accounts, Categories, Tags, Automation and Activities share one list layout and 
 
 **Done when:** each setup page uses the same table component and row-action placement, and each shows at least one usage number per row.
 
-## Stage 6: Navigation & information architecture
+## Stage 6: Navigation & information architecture (implemented 2026-11-07)
 
 Group the nav by how often pages are used and clear up terminology. Last, because earlier stages may move or merge pages.
 
-- [ ] **Grouped nav.** Primary: Dashboard, Transactions, Reports, Activities. A "Setup" menu: Accounts, Categories (& Tags), Automation. A "Tools" menu: Upload, Backup, Admin, API Docs. Keep Upload reachable from the Transactions header.
-- [ ] **Terminology.** Rename Automation's rule groups (e.g. "Rule set") so "Group" means only a parent category, or rename parent categories to "Category group" consistently.
-- [ ] **Admin.** Remove "Back to Dashboard"; use the standard `PageHeader`.
+- [x] **Grouped nav.** Primary: Dashboard, Transactions, Reports, Activities. A "Setup" menu: Accounts, Categories (& Tags), Automation. A "Tools" menu: Upload, Backup, Admin, API Docs. Keep Upload reachable from the Transactions header.
+- [x] **Terminology.** Rename Automation's rule groups (e.g. "Rule set") so "Group" means only a parent category, or rename parent categories to "Category group" consistently.
+- [x] **Admin.** Remove "Back to Dashboard"; use the standard `PageHeader`.
 
 **Done when:** the top nav shows at most 6 entries and every page uses `PageHeader` with no page-specific back buttons.
 

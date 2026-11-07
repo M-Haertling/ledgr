@@ -1,17 +1,12 @@
 export const dynamic = 'force-dynamic';
 
-import Link from 'next/link';
 import SqlEditor from './SqlEditor';
+import PageHeader from '@/app/components/PageHeader';
 
 export default function AdminPage() {
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
-        <h1>Admin Panel</h1>
-        <Link href="/" className="btn btn-secondary btn-sm">
-          Back to Dashboard
-        </Link>
-      </div>
+      <PageHeader title="Admin" subtitle="Run SQL directly against the database." />
 
       <div className="card mb-4" style={{ backgroundColor: 'rgba(239, 68, 68, 0.05)', borderLeft: '4px solid var(--danger)' }}>
         <div style={{ color: 'var(--danger)', fontWeight: 600, marginBottom: '0.5rem' }}>

@@ -200,7 +200,7 @@ export default function RuleDialog({
           </div>
 
           <div className="form-group">
-            <label className="form-label" htmlFor="rule-group">Group</label>
+            <label className="form-label" htmlFor="rule-group">Rule set</label>
             <input
               id="rule-group"
               className="form-input"

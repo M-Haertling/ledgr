@@ -173,10 +173,10 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
           onChange={e => setSearch(e.target.value)}
           aria-label="Search patterns"
         />
-        <select className="form-select" value={groupFilter} onChange={e => setGroupFilter(e.target.value)} aria-label="Group">
-          <option value="">All groups</option>
+        <select className="form-select" value={groupFilter} onChange={e => setGroupFilter(e.target.value)} aria-label="Rule set">
+          <option value="">All rule sets</option>
           {ruleTypes.map(t => <option key={t} value={t}>{t}</option>)}
-          <option value={NO_GROUP}>Ungrouped</option>
+          <option value={NO_GROUP}>No rule set</option>
         </select>
         <select className="form-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} aria-label="Category">
           <option value="">All categories</option>
@@ -239,7 +239,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                           aria-expanded={!isCollapsed}
                         >
                           <span className="setup-group-caret">{isCollapsed ? '▸' : '▾'}</span>
-                          {groupKey || 'Ungrouped'}
+                          {groupKey || 'No rule set'}
                           <span className="setup-group-count">{groupRules.length}</span>
                         </button>
                       </td>
