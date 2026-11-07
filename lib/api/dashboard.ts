@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { transactions, uploads, accounts, activities } from '@/lib/db/schema';
-import { and, eq, ne, gte, lt, isNull, sql, count, max, desc } from 'drizzle-orm';
+import { and, eq, ne, gte, lt, isNull, sql, max, desc } from 'drizzle-orm';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
 import { getTransactionTotals } from '@/lib/api/transactionTotals';
 import { mergeActivityTransactions } from '@/lib/api/activities';
@@ -95,7 +95,7 @@ export async function getAccountSummaries(): Promise<AccountSummary[]> {
       id: accounts.id,
       name: accounts.name,
       type: accounts.type,
-      transactionCount: count(transactions.id),
+      transactionCount: sql<number>`COUNT(${transactions.id}) FILTER (WHERE ${transactions.parentTransactionId} IS NULL)`,
       net: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.isCredit} THEN CAST(${transactions.amount} AS NUMERIC) ELSE -CAST(${transactions.amount} AS NUMERIC) END), 0)`,
       lastEntry: max(transactions.createdAt),
     })

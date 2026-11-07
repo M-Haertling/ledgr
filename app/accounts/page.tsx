@@ -1,25 +1,29 @@
 export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
-import { accounts, transactions } from '@/lib/db/schema';
+import { accounts } from '@/lib/db/schema';
 import { createAccount, deleteAccount, updateAccount } from '@/lib/actions/accounts';
-import { desc, max } from 'drizzle-orm';
+import { desc } from 'drizzle-orm';
+import { getAccountSummaries } from '@/lib/api/dashboard';
+import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 import EditAccountForm from './EditAccountForm';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
 
-export default async function AccountsPage() {
-  const [allAccounts, latestDates] = await Promise.all([
-    db.query.accounts.findMany({ orderBy: [desc(accounts.createdAt)] }),
-    db
-      .select({ accountId: transactions.accountId, latestDate: max(transactions.date) })
-      .from(transactions)
-      .groupBy(transactions.accountId),
-  ]);
+const COLUMNS: SetupColumn[] = [
+  { label: 'Account' },
+  { label: 'Transactions', width: '8rem', align: 'right' },
+  { label: 'Net of transactions', width: '11rem', align: 'right' },
+  { label: 'Last import', width: '9rem' },
+  { label: 'Actions', width: '6rem', srOnly: true },
+];
 
-  const latestDateByAccount = Object.fromEntries(
-    latestDates.map((r) => [r.accountId, r.latestDate])
-  );
+export default async function AccountsPage() {
+  const [allAccounts, summaries] = await Promise.all([
+    db.query.accounts.findMany({ orderBy: [desc(accounts.createdAt)] }),
+    getAccountSummaries(),
+  ]);
+  const summaryById = new Map(summaries.map((s) => [s.id, s]));
 
   return (
     <div>
@@ -51,23 +55,31 @@ export default async function AccountsPage() {
         }
       />
 
-      <div className="list-container" style={{ marginTop: 0 }}>
-        {allAccounts.length === 0 ? (
-          <div className="list-item">
-            <p className="text-muted">No accounts yet. Use "+ New account" to add one.</p>
-          </div>
-        ) : (
-          allAccounts.map((account) => (
-            <EditAccountForm
-              key={account.id}
-              account={account}
-              updateAction={updateAccount.bind(null, account.id)}
-              deleteAction={deleteAccount.bind(null, account.id)}
-              lastTransactionDate={latestDateByAccount[account.id] ?? null}
-            />
-          ))
-        )}
-      </div>
+      {allAccounts.length === 0 ? (
+        <div className="card">
+          <p className="text-muted">No accounts yet. Use "+ New account" to add one.</p>
+        </div>
+      ) : (
+        <SetupTable columns={COLUMNS}>
+          <tbody>
+            {allAccounts.map((account) => {
+              const s = summaryById.get(account.id);
+              return (
+                <EditAccountForm
+                  key={account.id}
+                  account={account}
+                  updateAction={updateAccount.bind(null, account.id)}
+                  deleteAction={deleteAccount.bind(null, account.id)}
+                  transactionCount={s?.transactionCount ?? 0}
+                  net={s?.net ?? 0}
+                  lastImport={s?.lastImport ?? null}
+                  columnCount={COLUMNS.length}
+                />
+              );
+            })}
+          </tbody>
+        </SetupTable>
+      )}
     </div>
   );
 }

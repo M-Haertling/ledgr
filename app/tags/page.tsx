@@ -8,14 +8,22 @@ import EditTagForm from './EditTagForm';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
 import CategoryTagManager from './CategoryTagManager';
-import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import Icon from '@/app/components/Icon';
+import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
+import { getTagUsage } from '@/lib/api/usage';
+
+const COLUMNS: SetupColumn[] = [
+  { label: 'Tag', width: '12rem' },
+  { label: 'Auto-tag categories' },
+  { label: 'Transactions', width: '8rem', align: 'right' },
+  { label: 'Actions', width: '6rem', srOnly: true },
+];
 
 export default async function TagsPage() {
-  const [allTags, allCategories, allCategoryTags] = await Promise.all([
+  const [allTags, allCategories, allCategoryTags, tagUsage] = await Promise.all([
     db.query.tags.findMany({ orderBy: [desc(tags.createdAt)] }),
     db.select().from(categories).orderBy(categories.name),
     db.select().from(categoryTags),
+    getTagUsage(),
   ]);
 
   // Build a map of tagId -> categoryIds
@@ -46,33 +54,32 @@ export default async function TagsPage() {
         }
       />
 
-      <div className="list-container" style={{ marginTop: 0 }}>
-        {allTags.length === 0 ? (
-          <div className="list-item">
-            <p className="text-muted">No tags yet. Use "+ New tag" to add one.</p>
-          </div>
-        ) : (
-          allTags.map((tag) => (
-            <div key={tag.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
-              <div className="flex w-full" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <EditTagForm
-                  tag={tag}
-                  updateAction={updateTag.bind(null, tag.id)}
-                  actions={<ConfirmDeleteButton action={deleteTag.bind(null, tag.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
-                />
-              </div>
-              <div className="flex items-center gap-2" style={{ paddingLeft: '0.25rem' }}>
-                <span className="text-muted text-sm" style={{ whiteSpace: 'nowrap' }}>Auto-tag categories:</span>
+      {allTags.length === 0 ? (
+        <div className="card">
+          <p className="text-muted">No tags yet. Use "+ New tag" to add one.</p>
+        </div>
+      ) : (
+        <SetupTable columns={COLUMNS}>
+          <tbody>
+            {allTags.map((tag) => (
+              <EditTagForm
+                key={tag.id}
+                tag={tag}
+                updateAction={updateTag.bind(null, tag.id)}
+                deleteAction={deleteTag.bind(null, tag.id)}
+                transactionCount={tagUsage.get(tag.id) ?? 0}
+                columnCount={COLUMNS.length}
+              >
                 <CategoryTagManager
                   tagId={tag.id}
                   allCategories={allCategories}
                   linkedCategoryIds={tagCategoryMap.get(tag.id) ?? []}
                 />
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+              </EditTagForm>
+            ))}
+          </tbody>
+        </SetupTable>
+      )}
     </div>
   );
 }

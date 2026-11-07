@@ -19,6 +19,8 @@ export type RuleRow = {
   category: { name: string; color: string | null } | null;
   account: { name: string } | null;
   tags: NamedOption[];
+  /** Transactions this rule matches right now. */
+  matchCount: number;
 };
 
 type Props = {
@@ -201,17 +203,25 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
       ) : groups.length === 0 ? (
         <div className="card rules-empty"><p>No rules match your filters.</p></div>
       ) : (
-        <div className="table-container rules-table-wrap">
-          <table className="table rules-table">
+        <div className="table-container setup-table-wrap">
+          <table className="table setup-table" style={{ minWidth: 900 }}>
             <colgroup>
               <col />
-              <col style={{ width: '42%' }} />
-              <col style={{ width: '7.5rem' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '11rem' }} />
+              <col style={{ width: '5.5rem' }} />
+              <col style={{ width: '12%' }} />
+              <col style={{ width: '6rem' }} />
+              <col style={{ width: '8rem' }} />
             </colgroup>
             <thead>
               <tr>
                 <th>Pattern</th>
                 <th>Category</th>
+                <th>Account</th>
+                <th style={{ textAlign: 'right' }}>Priority</th>
+                <th>Tags</th>
+                <th style={{ textAlign: 'right' }}>Matches</th>
                 <th><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -220,17 +230,17 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
               return (
                 <tbody key={groupKey || NO_GROUP}>
                   {(groups.length > 1 || groupKey) && (
-                    <tr className="rules-group-row">
-                      <td colSpan={3}>
+                    <tr className="setup-group-row">
+                      <td colSpan={7}>
                         <button
                           type="button"
-                          className={`rules-group-toggle${groupKey ? '' : ' is-muted'}`}
+                          className={`setup-group-toggle${groupKey ? '' : ' is-muted'}`}
                           onClick={() => toggleGroup(groupKey)}
                           aria-expanded={!isCollapsed}
                         >
-                          <span className="rules-group-caret">{isCollapsed ? '▸' : '▾'}</span>
+                          <span className="setup-group-caret">{isCollapsed ? '▸' : '▾'}</span>
                           {groupKey || 'Ungrouped'}
-                          <span className="rules-group-count">{groupRules.length}</span>
+                          <span className="setup-group-count">{groupRules.length}</span>
                         </button>
                       </td>
                     </tr>
@@ -247,20 +257,12 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                             >
                               {r.pattern}
                             </button>
-                            {/* Only non-default settings get a badge, so unusual rules stand out. */}
-                            {r.account && (
-                              <span className="rules-meta" title={`Only for ${r.account.name}`}>{r.account.name}</span>
-                            )}
-                            {r.priority !== 0 && (
-                              <span className="rules-meta" title="Priority">priority {r.priority}</span>
-                            )}
-                            {r.tags.map(t => <span key={t.id} className="rules-meta rules-meta-tag">#{t.name}</span>)}
                           </div>
                         </td>
                         <td>
                           {r.category ? (
                             <span className="rules-category">
-                              <span className="rules-dot" style={{ background: r.category.color || 'var(--border)' }} />
+                              <span className="rules-dot" style={{ background: r.category.color || '#94a3b8' }} />
                               <span className="rules-ellipsis">{r.category.name}</span>
                             </span>
                           ) : (
@@ -268,10 +270,28 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                           )}
                         </td>
                         <td>
-                          <div className="rules-actions">
+                          {r.account
+                            ? <span className="rules-ellipsis" title={`Only for ${r.account.name}`}>{r.account.name}</span>
+                            : <span className="text-muted">All accounts</span>}
+                        </td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          {r.priority === 0 ? <span className="text-muted">0</span> : r.priority}
+                        </td>
+                        <td>
+                          {r.tags.length === 0
+                            ? <span className="text-muted">—</span>
+                            : <span className="rules-tags">{r.tags.map(t => <span key={t.id} className="rules-meta rules-meta-tag">#{t.name}</span>)}</span>}
+                        </td>
+                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                          {r.matchCount === 0
+                            ? <span className="text-muted" title="No transactions match this rule">0</span>
+                            : r.matchCount.toLocaleString()}
+                        </td>
+                        <td>
+                          <div className="row-actions">
                             <button
                               type="button"
-                              className="rules-icon-btn"
+                              className="icon-btn"
                               onClick={() => handleRun(r)}
                               disabled={busyRuleId != null}
                               title="Run on all matching transactions"
@@ -281,7 +301,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                             </button>
                             <button
                               type="button"
-                              className="rules-icon-btn"
+                              className="icon-btn"
                               onClick={() => openDialog(editDraft(r))}
                               title="Edit"
                               aria-label={`Edit “${r.pattern}”`}
@@ -289,7 +309,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                               <Icon name="edit" />
                             </button>
                             <ConfirmDeleteButton
-                              className="rules-icon-btn rules-icon-btn-danger"
+                              className="icon-btn icon-btn-danger"
                               onClick={() => handleDelete(r)}
                               disabled={busyRuleId != null}
                               label={<Icon name="trash" />}

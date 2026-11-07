@@ -5,6 +5,7 @@ import { categorizationRules, categories, tags } from '@/lib/db/schema';
 import { asc, desc } from 'drizzle-orm';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import RulesClient, { type RuleRow } from './RulesClient';
+import { loadRuleCandidates, summarizeRuleMatches } from '@/lib/api/rules';
 
 export default async function AutomationPage() {
   const allRules = await db.query.categorizationRules.findMany({
@@ -30,7 +31,11 @@ export default async function AutomationPage() {
   const ruleTypes = [...new Set(allRules.map(r => r.ruleType).filter((t): t is string => !!t))]
     .sort((a, b) => a.localeCompare(b));
 
+  // How many transactions each rule matches today (same matcher the engine uses).
+  const candidates = await loadRuleCandidates();
+
   const rules: RuleRow[] = allRules.map(r => ({
+    matchCount: summarizeRuleMatches({ pattern: r.pattern, accountId: r.accountId, categoryId: r.categoryId }, candidates, 0).matchCount,
     id: r.id,
     pattern: r.pattern,
     priority: r.priority,

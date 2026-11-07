@@ -6,7 +6,8 @@ import { deleteActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { formatDate } from '@/lib/utils/date';
-import { formatMoney } from '@/lib/utils/amount';
+import BudgetBar from '@/app/components/BudgetBar';
+import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 
 const STATUS_COLORS: Record<string, string> = {
   TODO: '#94a3b8',
@@ -197,6 +198,17 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
   const fmt = (iso: string | null) =>
     iso ? formatDate(iso) : <span className="text-muted">—</span>;
 
+  const columns: SetupColumn[] = [
+    { label: <>Name {sortIndicator('name')}</>, onSort: () => handleSort('name') },
+    { label: <>Status {sortIndicator('status')}</>, width: '7rem', onSort: () => handleSort('status') },
+    { label: <>Type {sortIndicator('type')}</>, width: '7rem', onSort: () => handleSort('type') },
+    { label: <>Started {sortIndicator('startDate')}</>, width: '7rem', onSort: () => handleSort('startDate') },
+    { label: <>Finished {sortIndicator('endDate')}</>, width: '7rem', onSort: () => handleSort('endDate') },
+    { label: <>Updates {sortIndicator('updateCount')}</>, width: '6rem', align: 'right', onSort: () => handleSort('updateCount') },
+    { label: <>Spent / budget {sortIndicator('totalCost')}</>, width: '15rem', onSort: () => handleSort('totalCost') },
+    { label: 'Actions', width: '6rem', srOnly: true },
+  ];
+
   const anyActive = statusFilter.length > 0 || typeFilter.length > 0 || search.trim();
 
   return (
@@ -236,71 +248,49 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
       {filtered.length === 0 ? (
         <p className="text-muted" style={{ padding: '1rem 0' }}>No activities match your filters.</p>
       ) : (
-        <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th className="sortable" onClick={() => handleSort('name')}>Name {sortIndicator('name')}</th>
-                <th className="sortable" onClick={() => handleSort('status')}>Status {sortIndicator('status')}</th>
-                <th className="sortable" onClick={() => handleSort('type')}>Type {sortIndicator('type')}</th>
-                <th className="sortable" onClick={() => handleSort('startDate')}>Started {sortIndicator('startDate')}</th>
-                <th className="sortable" onClick={() => handleSort('endDate')}>Finished {sortIndicator('endDate')}</th>
-                <th className="sortable" onClick={() => handleSort('updateCount')} style={{ textAlign: 'right' }}>Updates {sortIndicator('updateCount')}</th>
-                <th className="sortable" onClick={() => handleSort('budget')} style={{ textAlign: 'right' }}>Budget {sortIndicator('budget')}</th>
-                <th className="sortable" onClick={() => handleSort('totalCost')} style={{ textAlign: 'right' }}>Actual {sortIndicator('totalCost')}</th>
-                <th></th>
-              </tr>
-            </thead>
+        <SetupTable columns={columns}>
             <tbody>
-              {filtered.map(a => {
-                const color = STATUS_COLORS[a.status] ?? '#94a3b8';
-                return (
-                  <tr key={a.id}>
-                    <td>
-                      <Link href={`/activities/${a.id}`} style={{ fontWeight: 500, textDecoration: 'none', color: 'var(--text)' }}>
-                        {a.name}
-                      </Link>
-                      {a.description && (
-                        <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '300px' }}>
-                          {a.description}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <span className="badge" style={{ backgroundColor: color + '22', color, borderColor: color + '44' }}>
-                        {a.status}
-                      </span>
-                    </td>
-                    <td style={{ fontSize: '0.875rem' }}>
-                      {a.type ? <span className="badge">{a.type}</span> : <span className="text-muted">—</span>}
-                    </td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.875rem' }}>{fmt(a.startDate)}</td>
-                    <td style={{ whiteSpace: 'nowrap', fontSize: '0.875rem' }}>{fmt(a.endDate)}</td>
-                    <td style={{ textAlign: 'right' }}>{a.updateCount}</td>
-                    <td style={{ textAlign: 'right' }}>
-                      {a.budget != null ? formatMoney(a.budget) : <span className="text-muted">—</span>}
-                    </td>
-                    <td style={{ textAlign: 'right', fontWeight: 500 }}>
-                      {a.budget != null ? (
-                        <span style={{ color: a.totalCost > a.budget ? 'var(--status-over)' : 'var(--status-ok)' }}>
-                          {formatMoney(a.totalCost)}
-                        </span>
-                      ) : formatMoney(a.totalCost)}
-                    </td>
-                    <td>
-                      <div className="row-actions">
-                        <Link href={`/activities/${a.id}`} className="icon-btn" title="View" aria-label={`View ${a.name}`}>
-                          <Icon name="eye" />
+                {filtered.map(a => {
+                  const color = STATUS_COLORS[a.status] ?? '#94a3b8';
+                  return (
+                    <tr key={a.id}>
+                      <td>
+                        <Link href={`/activities/${a.id}`} style={{ fontWeight: 500, textDecoration: 'none', color: 'var(--text)' }}>
+                          {a.name}
                         </Link>
-                        <ConfirmDeleteButton action={deleteActivity.bind(null, a.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        {a.description && (
+                          <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '300px' }}>
+                            {a.description}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span className="badge" style={{ backgroundColor: color + '22', color, borderColor: color + '44' }}>
+                          {a.status}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: '0.875rem' }}>
+                        {a.type ? <span className="badge">{a.type}</span> : <span className="text-muted">—</span>}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.875rem' }}>{fmt(a.startDate)}</td>
+                      <td style={{ whiteSpace: 'nowrap', fontSize: '0.875rem' }}>{fmt(a.endDate)}</td>
+                      <td className="num">{a.updateCount}</td>
+                      <td>
+                        <BudgetBar spent={a.totalCost} budget={a.budget} />
+                      </td>
+                      <td>
+                        <div className="row-actions">
+                          <Link href={`/activities/${a.id}`} className="icon-btn" title="View" aria-label={`View ${a.name}`}>
+                            <Icon name="eye" />
+                          </Link>
+                          <ConfirmDeleteButton action={deleteActivity.bind(null, a.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+        </SetupTable>
       )}
     </div>
   );

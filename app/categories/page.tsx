@@ -2,14 +2,13 @@ export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
 import { categories } from '@/lib/db/schema';
-import { createCategory, deleteCategory, updateCategory } from '@/lib/actions/categories';
+import { createCategory } from '@/lib/actions/categories';
 import { asc } from 'drizzle-orm';
-import EditCategoryForm from './EditCategoryForm';
+import CategoriesTable from './CategoriesTable';
+import { getCategoryUsage } from '@/lib/api/usage';
 import AddCategoryForm from './AddCategoryForm';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
-import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import Icon from '@/app/components/Icon';
 
 export default async function CategoriesPage() {
   const allCategories = await db.query.categories.findMany({
@@ -17,6 +16,7 @@ export default async function CategoriesPage() {
     with: { children: true },
   });
 
+  const usage = await getCategoryUsage();
   const usedColors = allCategories.map(c => c.color);
   const rootCategories = allCategories.filter(c => c.parentId === null);
   const parentOptions = rootCategories.map(c => ({ id: c.id, name: c.name, isGroup: c.children.length > 0 }));
@@ -40,58 +40,18 @@ export default async function CategoriesPage() {
         }
       />
 
-      <div className="list-container" style={{ marginTop: 0 }}>
-        {allCategories.length === 0 ? (
-          <div className="list-item">
-            <p className="text-muted">No categories yet. Use "+ New category" to add one.</p>
-          </div>
-        ) : (
-          <>
-            {parents.map((parent) => (
-              <div key={parent.id}>
-                <div className="list-item" style={{ background: 'var(--surface-muted)' }}>
-                  <EditCategoryForm
-                    category={parent}
-                    parentOptions={[]}
-                    updateAction={updateCategory.bind(null, parent.id)}
-                    actions={<ConfirmDeleteButton action={deleteCategory.bind(null, parent.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
-                  />
-                </div>
-                {parent.children.map((child) => (
-                  <div key={child.id} className="list-item" style={{ paddingLeft: '2rem' }}>
-                    <EditCategoryForm
-                      category={child}
-                      parentOptions={parentOptions}
-                      updateAction={updateCategory.bind(null, child.id)}
-                      actions={<ConfirmDeleteButton action={deleteCategory.bind(null, child.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
-                    />
-                  </div>
-                ))}
-              </div>
-            ))}
-
-            {orphans.length > 0 && (
-              <>
-                {parents.length > 0 && (
-                  <div className="list-item" style={{ background: 'var(--surface-muted)', fontWeight: 500, color: 'var(--text-muted)' }}>
-                    Ungrouped
-                  </div>
-                )}
-                {orphans.map((category) => (
-                  <div key={category.id} className="list-item">
-                    <EditCategoryForm
-                      category={category}
-                      parentOptions={parentOptions}
-                      updateAction={updateCategory.bind(null, category.id)}
-                      actions={<ConfirmDeleteButton action={deleteCategory.bind(null, category.id)} className="icon-btn icon-btn-danger" label={<Icon name="trash" />} confirmLabel="Delete?" title="Delete (click twice)" />}
-                    />
-                  </div>
-                ))}
-              </>
-            )}
-          </>
-        )}
-      </div>
+      {allCategories.length === 0 ? (
+        <div className="card">
+          <p className="text-muted">No categories yet. Use "+ New category" to add one.</p>
+        </div>
+      ) : (
+        <CategoriesTable
+          parents={parents}
+          orphans={orphans}
+          parentOptions={parentOptions}
+          usage={Object.fromEntries(usage)}
+        />
+      )}
     </div>
   );
 }

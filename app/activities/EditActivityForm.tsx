@@ -21,16 +21,12 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
 
   if (!editing) {
     return (
-      <div className="flex gap-2" style={{ alignItems: 'flex-start', flexWrap: 'wrap', flex: 1 }}>
-        <div style={{ flex: 1 }}>
-          <button
-            onClick={() => setEditing(true)}
-            className="btn btn-secondary btn-sm"
-          >
-            Edit
-          </button>
-        </div>
-      </div>
+      <button
+        onClick={() => setEditing(true)}
+        className="btn btn-secondary btn-sm card-corner-action"
+      >
+        Edit
+      </button>
     );
   }
 

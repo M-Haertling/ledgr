@@ -136,9 +136,7 @@ export default async function ActivitiesPage() {
         }
       />
 
-      <div className="card">
-        <ActivitiesTable activities={activityRows} />
-      </div>
+      <ActivitiesTable activities={activityRows} />
     </div>
   );
 }

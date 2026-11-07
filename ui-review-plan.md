@@ -108,16 +108,16 @@ Charts that answer a question at a glance. Depends on Stage 1.
 
 **Done when:** the year-to-date view has no chart with more than about 7 series, and every number on the page can be traced to a filtered Transactions view in one click.
 
-## Stage 5: Setup pages
+## Stage 5: Setup pages (implemented 2026-11-07)
 
 Accounts, Categories, Tags, Automation and Activities share one list layout and show their usage. Depends on Stage 1. Automation is the template: header actions, instant filters, grouped rows, aligned icon actions.
 
-- [ ] **Accounts.** Add balance (or net of transactions), transaction count, and last import date as columns; remove the grey "last transaction" box.
-- [ ] **Categories.** Compact table with color, transaction count, period spend, and rule count. Show parent/child grouping as collapsible group rows (as on Automation). Usage counts make near-duplicates like "Phone" vs "Phone/Cable" easy to spot.
-- [ ] **Tags.** Same table layout; show linked categories as chips with a styled "+ Link category" control instead of the native dropdown. Consider merging into one "Categories & Tags" page with tabs.
-- [ ] **Automation.** Add priority, account scope, and tag columns (or a detail line under each pattern). Give categories without a color a neutral dot that doesn't read as disabled.
-- [ ] **Activities list.** Remove the card-in-card double border; show budget as a progress bar with spent / budget.
-- [ ] **Activity detail.** Order: header with budget progress bar and right-aligned Edit, then the updates timeline with the add box at its top, then linked transactions. Rewrite the budget line as "$421.77 of $1,500.00 — $1,078.23 left".
+- [x] **Accounts.** Add balance (or net of transactions), transaction count, and last import date as columns; remove the grey "last transaction" box.
+- [x] **Categories.** Compact table with color, transaction count, period spend, and rule count. Show parent/child grouping as collapsible group rows (as on Automation). Usage counts make near-duplicates like "Phone" vs "Phone/Cable" easy to spot.
+- [x] **Tags.** Same table layout; show linked categories as chips with a styled "+ Link category" control instead of the native dropdown. Consider merging into one "Categories & Tags" page with tabs.
+- [x] **Automation.** Add priority, account scope, and tag columns (or a detail line under each pattern). Give categories without a color a neutral dot that doesn't read as disabled.
+- [x] **Activities list.** Remove the card-in-card double border; show budget as a progress bar with spent / budget.
+- [x] **Activity detail.** Order: header with budget progress bar and right-aligned Edit, then the updates timeline with the add box at its top, then linked transactions. Rewrite the budget line as "$421.77 of $1,500.00 — $1,078.23 left".
 
 **Done when:** each setup page uses the same table component and row-action placement, and each shows at least one usage number per row.
 

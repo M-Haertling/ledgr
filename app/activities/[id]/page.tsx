@@ -13,6 +13,7 @@ import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import { mergeActivityTransactions } from '@/lib/api/activities';
 import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import Icon from '@/app/components/Icon';
+import BudgetBar from '@/app/components/BudgetBar';
 import { formatLongDate, formatRowDate } from '@/lib/utils/date';
 
 const STATUS_COLORS: Record<string, string> = {
@@ -77,7 +78,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
       </div>
 
       {/* Activity Header */}
-      <div className="card mb-4">
+      <div className="card mb-4" style={{ position: 'relative' }}>
         <div className="flex gap-2 mb-2" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
           <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700 }}>{activity.name}</h1>
           <span
@@ -99,26 +100,6 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
         )}
         <div className="flex gap-4" style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
           <span>{updates.length} update{updates.length !== 1 ? 's' : ''}</span>
-          {activity.budget ? (() => {
-            const budget = parseFloat(activity.budget);
-            const over = totalCost > budget;
-            return (
-              <span>
-                Spent:{' '}
-                <span style={{ fontWeight: 600, color: over ? 'var(--status-over)' : 'var(--status-ok)' }}>
-                  {formatMoney(totalCost)}
-                </span>
-                {' / '}
-                <span style={{ color: 'var(--text)' }}>{formatMoney(budget)} budget</span>
-                {' '}
-                <span style={{ color: over ? 'var(--status-over)' : 'var(--status-ok)' }}>
-                  ({formatMoney(Math.abs(totalCost - budget))} {over ? 'over' : 'under'})
-                </span>
-              </span>
-            );
-          })() : (
-            <span style={{ fontWeight: 600, color: 'var(--text)' }}>Total: {formatMoney(totalCost)}</span>
-          )}
           {startDate && (
             <span>Started: <span style={{ color: 'var(--text)' }}>{formatLongDate(startDate)}</span></span>
           )}
@@ -126,8 +107,38 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
             <span>Finished: <span style={{ color: 'var(--text)' }}>{formatLongDate(endDate)}</span></span>
           )}
         </div>
+        <div style={{ maxWidth: '26rem', marginBottom: '0.75rem' }}>
+          <BudgetBar spent={totalCost} budget={activity.budget ? parseFloat(activity.budget) : null} />
+        </div>
         <EditActivityForm activity={activity} />
       </div>
+
+      {/* Updates Feed */}
+      <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.75rem' }}>
+        Updates {updates.length > 0 && <span className="text-muted" style={{ fontSize: '0.875rem', fontWeight: 400 }}>({updates.length})</span>}
+      </h2>
+
+      {/* Add update: top of the timeline */}
+      <div className="card mb-4">
+        <h3 className="card-title" style={{ fontSize: '1rem' }}>Add update</h3>
+        <AddUpdateForm activityId={activityId} />
+      </div>
+
+      {updates.length === 0 ? (
+        <div className="card">
+          <p className="text-muted">No updates yet. Add one above.</p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2rem' }}>
+          {updates.map((update) => (
+            <UpdateCard
+              key={update.id}
+              update={update}
+              activityId={activityId}
+            />
+          ))}
+        </div>
+      )}
 
       {/* All Linked Transactions */}
       {uniqueTransactions.length > 0 && (
@@ -186,33 +197,6 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
               </tr>
             </tfoot>
           </table>
-        </div>
-      )}
-
-      {/* Add Update */}
-      <div className="card mb-4">
-        <h2 className="card-title">Add Update</h2>
-        <AddUpdateForm activityId={activityId} />
-      </div>
-
-      {/* Updates Feed */}
-      <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.75rem' }}>
-        Updates {updates.length > 0 && <span className="text-muted" style={{ fontSize: '0.875rem', fontWeight: 400 }}>({updates.length})</span>}
-      </h2>
-
-      {updates.length === 0 ? (
-        <div className="card">
-          <p className="text-muted">No updates yet. Add one above.</p>
-        </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2rem' }}>
-          {updates.map((update) => (
-            <UpdateCard
-              key={update.id}
-              update={update}
-              activityId={activityId}
-            />
-          ))}
         </div>
       )}
 
