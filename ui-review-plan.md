@@ -69,17 +69,17 @@ One formatter, one color rule, and one set of control conventions, applied every
 
 **Done when:** every page passes the screenshot check at 390px with 0px horizontal overflow, and a search of `app/` finds no money formatting outside the shared helper.
 
-## Stage 2: Transactions
+## Stage 2: Transactions (implemented 2026-11-07)
 
 The page used most often gets clearer actions, a running total, and less visual noise. Depends on Stage 1's formatter and colors.
 
-- [ ] **Filtered total.** Show count, money out, money in, and net for the current filter (all pages of results, not just the visible 50) above the table. Respect the split rules in `buildTransactionFilters` so line items and parents aren't double-counted.
-- [ ] **Split icon.** Replace the ✕-looking scissors with a clear split icon from `Icon.tsx` (`split` already exists) and a tooltip. Give the note icon a filled state when a note exists, matching how tags turn orange.
-- [ ] **Quieter inline editing.** Show category and type as plain text that becomes a dropdown on click or focus. Drop the Type dropdown's role as a direction indicator: sign and color already carry it; keep type changes (to/from Transfer) in the dropdown only.
-- [ ] **Uncategorized emphasis.** Style uncategorized rows as an action cue (accent "Uncategorized" chip) and add a one-click "Uncategorized only" chip next to the search.
-- [ ] **Column trim.** Hide Entry Date by default (available as a toggle), shorten account pills to a short name or color dot with the full name on hover, and give descriptions the freed width.
-- [ ] **Filter behavior.** Apply filters as they change (debounced search), matching Automation and Activities. Remove the Filter button; keep Clear.
-- [ ] **Header actions.** Keep "+ Add Transaction" and "Upload CSV"; move Deduplicate to an overflow ("⋯") menu.
+- [x] **Filtered total.** Show count, money out, money in, and net for the current filter (all pages of results, not just the visible 50) above the table. Respect the split rules in `buildTransactionFilters` so line items and parents aren't double-counted.
+- [x] **Split icon.** Replace the ✕-looking scissors with a clear split icon from `Icon.tsx` (`split` already exists) and a tooltip. Give the note icon a filled state when a note exists, matching how tags turn orange.
+- [x] **Quieter inline editing.** Show category and type as plain text that becomes a dropdown on click or focus. Drop the Type dropdown's role as a direction indicator: sign and color already carry it; keep type changes (to/from Transfer) in the dropdown only.
+- [x] **Uncategorized emphasis.** Style uncategorized rows as an action cue (accent "Uncategorized" chip) and add a one-click "Uncategorized only" chip next to the search.
+- [x] **Column trim.** Hide Entry Date by default (available as a toggle), shorten account pills to a short name or color dot with the full name on hover, and give descriptions the freed width.
+- [x] **Filter behavior.** Apply filters as they change (debounced search), matching Automation and Activities. Remove the Filter button; keep Clear.
+- [x] **Header actions.** Keep "+ Add Transaction" and "Upload CSV"; move Deduplicate to an overflow ("⋯") menu.
 
 **Done when:** a category + date-range filter shows its total without paging, and a first-time viewer can tell split, note and tag icons apart without hovering.
 

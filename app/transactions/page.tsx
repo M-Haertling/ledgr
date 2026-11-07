@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
 import { transactions, categories, uploads } from '@/lib/db/schema';
-import { desc, asc, and, eq, isNotNull, sql, count, type SQL } from 'drizzle-orm';
+import { desc, asc, and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import Link from 'next/link';
 import TransactionsTable from './TransactionsTable';
@@ -12,6 +12,10 @@ import { deduplicateTransactions } from '@/lib/actions/transactions';
 import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
+import { getTransactionTotals } from '@/lib/api/transactionTotals';
+import { formatMoney } from '@/lib/utils/amount';
+import PageHeader from '@/app/components/PageHeader';
+import OverflowMenu from '@/app/components/OverflowMenu';
 import { getActivitiesForSelect } from '@/lib/actions/activities';
 
 const PAGE_SIZE = 50;
@@ -84,10 +88,9 @@ export default async function TransactionsPage({
   const sortField = sortMap[sortCol] || transactions.date;
   const orderBy = sortDir === 'asc' ? asc(sortField) : desc(sortField);
 
-  // Count for pagination
-  const [{ total }] = await db.select({ total: count() })
-    .from(transactions)
-    .where(whereClause);
+  // Totals across every page of the current filter (same WHERE, so split rows aren't double-counted)
+  const totals = await getTransactionTotals(whereClause);
+  const total = totals.count;
 
   const totalPages = Math.max(1, Math.ceil(Number(total) / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -130,21 +133,25 @@ export default async function TransactionsPage({
 
   return (
     <div>
-      <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
-        <h1>Transactions <span style={{ color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 400 }}>({Number(total).toLocaleString()})</span></h1>
-        <div className="flex gap-2">
-          <form action={async () => {
-            'use server';
-            await deduplicateTransactions();
-          }}>
-            <button type="submit" className="btn btn-secondary">Deduplicate</button>
-          </form>
-          <AddTransactionDialog accounts={allAccounts} categories={enrichedCategories} />
-          <Link href="/transactions/upload" className="btn btn-primary">
-            Upload CSV
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <>
+            <AddTransactionDialog accounts={allAccounts} categories={enrichedCategories} />
+            <Link href="/transactions/upload" className="btn btn-primary">
+              Upload CSV
+            </Link>
+            <OverflowMenu>
+              <form action={async () => {
+                'use server';
+                await deduplicateTransactions();
+              }}>
+                <button type="submit" className="overflow-menu-item" role="menuitem">Deduplicate</button>
+              </form>
+            </OverflowMenu>
+          </>
+        }
+      />
 
       {uploadId && (() => {
         const clearParams = new URLSearchParams();
@@ -182,6 +189,16 @@ export default async function TransactionsPage({
         categoryOptions={categoryOptions}
         tags={allTags.map(t => ({ id: t.id, name: `#${t.name}` }))}
       />
+
+      <div className="totals-bar" aria-label="Totals for the current filter">
+        <span><strong>{totals.count.toLocaleString()}</strong> transaction{totals.count === 1 ? '' : 's'}</span>
+        <span>Out <strong className="money-out">{formatMoney(-totals.moneyOut)}</strong></span>
+        <span>In <strong className="money-in">{formatMoney(totals.moneyIn, { signed: true })}</strong></span>
+        <span>Net <strong className={totals.net < 0 ? 'money-out' : 'money-in'}>{formatMoney(totals.net, { signed: true })}</strong></span>
+        {totals.transferCount > 0 && (
+          <span className="text-muted">{totals.transferCount.toLocaleString()} transfer{totals.transferCount === 1 ? '' : 's'} not counted</span>
+        )}
+      </div>
 
       <TransactionsTable
         transactions={allTransactions}

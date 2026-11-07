@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { updateTransactionCategory } from '@/lib/actions/transactions';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
@@ -51,6 +52,58 @@ export default function CategoryPicker({
     );
   }
 
+  return (
+    <CategoryEditor
+      transactionId={transactionId}
+      currentCategoryId={currentCategoryId}
+      categories={categories}
+      suggestedCategoryIds={suggestedCategoryIds}
+    />
+  );
+}
+
+/** Plain text (or an accent "Uncategorized" chip) that turns into a dropdown on click or focus. */
+function CategoryEditor({
+  transactionId,
+  currentCategoryId,
+  categories,
+  suggestedCategoryIds,
+}: {
+  transactionId: number;
+  currentCategoryId: number | null;
+  categories: Category[];
+  suggestedCategoryIds: number[];
+}) {
+  const [editing, setEditing] = useState(false);
+  const selectRef = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    if (!editing) return;
+    selectRef.current?.focus();
+    try { selectRef.current?.showPicker?.(); } catch { /* needs a user gesture in some browsers */ }
+  }, [editing]);
+
+  const current = categories.find(c => c.id === currentCategoryId);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className={`inline-edit${current ? '' : ' chip-accent'}`}
+        onClick={() => setEditing(true)}
+        onFocus={() => setEditing(true)}
+        title="Change category"
+      >
+        {current ? (
+          <>
+            {current.color && <span className="color-dot" style={{ backgroundColor: current.color }} />}
+            {current.name}
+          </>
+        ) : 'Uncategorized'}
+      </button>
+    );
+  }
+
   const suggested = suggestedCategoryIds
     .map(id => categories.find(c => c.id === id))
     .filter((c): c is Category => !!c);
@@ -68,11 +121,15 @@ export default function CategoryPicker({
 
   return (
     <select
+      ref={selectRef}
       className="form-select"
-      style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '112px', ...(currentCategoryId == null ? { color: 'var(--text-muted)', fontStyle: 'italic' } : {}) }}
+      style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '112px' }}
       value={currentCategoryId ?? ''}
+      onBlur={() => setEditing(false)}
+      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
       onChange={async (e) => {
         const val = e.target.value;
+        setEditing(false);
         await updateTransactionCategory(transactionId, val ? parseInt(val) : null);
       }}
     >

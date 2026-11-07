@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
 import {
   findTransferCandidates,
   linkTransferPair,
@@ -25,6 +25,7 @@ export default function TypePicker({
 }) {
   const [type, setType] = useState(currentType);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [candidates, setCandidates] = useState<TransferCandidate[]>([]);
   const [isPending, startTransition] = useTransition();
 
@@ -80,18 +81,42 @@ export default function TypePicker({
     setDialogOpen(false);
   };
 
+  const selectRef = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!editing) return;
+    selectRef.current?.focus();
+    try { selectRef.current?.showPicker?.(); } catch { /* needs a user gesture in some browsers */ }
+  }, [editing]);
+
   return (
     <>
-      <select
-        className="form-select"
-        style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '90px' }}
-        value={type}
-        disabled={isPending}
-        onChange={(e) => handleChange(e.target.value)}
-      >
-        <option value={naturalType}>{isCredit ? 'Credit' : 'Debit'}</option>
-        <option value="transfer">Transfer</option>
-      </select>
+      {editing ? (
+        <select
+          ref={selectRef}
+          className="form-select"
+          style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '90px' }}
+          value={type}
+          disabled={isPending}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+          onChange={(e) => { setEditing(false); handleChange(e.target.value); }}
+        >
+          {/* Direction is shown by the amount's sign and color; this only converts to/from Transfer. */}
+          <option value={naturalType}>Regular</option>
+          <option value="transfer">Transfer</option>
+        </select>
+      ) : (
+        <button
+          type="button"
+          className={`inline-edit${type === 'transfer' ? ' chip-transfer' : ' inline-edit-quiet'}`}
+          onClick={() => setEditing(true)}
+          onFocus={() => setEditing(true)}
+          disabled={isPending}
+          title={type === 'transfer' ? 'Transfer — click to change' : 'Mark as transfer'}
+        >
+          {type === 'transfer' ? 'Transfer' : 'Regular'}
+        </button>
+      )}
 
       <Modal
         open={dialogOpen}

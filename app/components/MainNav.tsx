@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -35,9 +35,6 @@ export default function MainNav() {
   const [open, setOpen] = useState(false);
   const active = activeHref(pathname);
 
-  // Close the phone menu after navigating.
-  useEffect(() => setOpen(false), [pathname]);
-
   return (
     <nav className="navbar">
       <div className="container navbar-content">
@@ -63,6 +60,7 @@ export default function MainNav() {
               href={href}
               className={`nav-link${active === href ? ' active' : ''}`}
               aria-current={active === href ? 'page' : undefined}
+              onClick={() => setOpen(false)}
             >
               {label}
             </Link>

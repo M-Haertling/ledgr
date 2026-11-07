@@ -97,7 +97,7 @@ export default function TagPicker({
             : 'Add tags'
         }
       >
-        <Icon name="tag" />
+        <Icon name="tag" filled={hasTags} />
       </button>
 
       <Modal

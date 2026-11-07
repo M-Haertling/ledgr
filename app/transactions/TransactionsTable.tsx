@@ -1,7 +1,7 @@
 'use client';
 
 import Icon from '@/app/components/Icon';
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CategoryPicker from './CategoryPicker';
 import TagPicker from './TagPicker';
@@ -67,6 +67,11 @@ function getSuggestions(
     .map(([id]) => id);
 }
 
+const ACCOUNT_COLORS = ['#2563eb', '#059669', '#d97706', '#9333ea', '#db2777', '#0891b2', '#65a30d', '#ea580c'];
+/** Stable per-account dot color so accounts are tellable apart at a glance. */
+const accountColor = (id: number) => ACCOUNT_COLORS[id % ACCOUNT_COLORS.length];
+const shortAccountName = (name: string) => name; // ellipsised by CSS; full name on hover
+
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 type Activity = { id: number; name: string; status: string; type: string | null };
 type Transaction = {
@@ -119,6 +124,19 @@ export default function TransactionsTable({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // Entry Date is rarely useful, so it's hidden unless asked for (remembered per browser).
+  const [showEntryDate, setShowEntryDate] = useState(false);
+  useEffect(() => {
+    // Read after mount (localStorage isn't available during SSR, so a lazy initializer would mismatch hydration).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setShowEntryDate(localStorage.getItem('tx.showEntryDate') === '1'); } catch { /* storage unavailable */ }
+  }, []);
+  const toggleEntryDate = (on: boolean) => {
+    setShowEntryDate(on);
+    try { localStorage.setItem('tx.showEntryDate', on ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  const colCount = showEntryDate ? 9 : 8;
 
   const { freqMap, tokenIndex } = useMemo(() => buildMaps(categorizedHistory), [categorizedHistory]);
 
@@ -246,6 +264,12 @@ export default function TransactionsTable({
           }}
         />
       )}
+      <div className="table-options">
+        <label>
+          <input type="checkbox" checked={showEntryDate} onChange={(e) => toggleEntryDate(e.target.checked)} />
+          Show entry date
+        </label>
+      </div>
       <div className="table-container">
         <table className="table table-transactions">
           <thead>
@@ -261,9 +285,11 @@ export default function TransactionsTable({
               <th className="sortable" onClick={() => setSort('date')}>
                 Date {sortIndicator('date')}
               </th>
-              <th className="sortable" onClick={() => setSort('entryDate')}>
-                Entry Date {sortIndicator('entryDate')}
-              </th>
+              {showEntryDate && (
+                <th className="sortable" onClick={() => setSort('entryDate')}>
+                  Entry Date {sortIndicator('entryDate')}
+                </th>
+              )}
               <th className="sortable" onClick={() => setSort('description')}>
                 Description {sortIndicator('description')}
               </th>
@@ -296,10 +322,12 @@ export default function TransactionsTable({
                 <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                   {formatDate(tx.date)}
                 </td>
-                <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                  {formatDate(tx.createdAt)}
-                </td>
-                <td style={{ maxWidth: '220px', overflow: 'hidden' }} title={tx.description}>
+                {showEntryDate && (
+                  <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                    {formatDate(tx.createdAt)}
+                  </td>
+                )}
+                <td className="tx-desc" title={tx.description}>
                   <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {tx.isSplit && (
                       <button
@@ -323,12 +351,9 @@ export default function TransactionsTable({
                   )}
                 </td>
                 <td>
-                  <span
-                    className="badge"
-                    title={tx.account.name}
-                    style={{ display: 'inline-block', maxWidth: '190px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}
-                  >
-                    {tx.account.name}
+                  <span className="account-chip" title={tx.account.name}>
+                    <span className="color-dot" style={{ backgroundColor: accountColor(tx.account.id) }} />
+                    <span>{shortAccountName(tx.account.name)}</span>
                   </span>
                 </td>
                 <td>
@@ -401,7 +426,7 @@ export default function TransactionsTable({
                   ? splitsCache[tx.id].map((item) => (
                       <tr key={`split-${item.id}`} style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
                         <td />
-                        <td colSpan={2} />
+                        <td colSpan={showEntryDate ? 2 : 1} />
                         <td style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }} title={item.description}>
                           ↳ {item.description}
                         </td>
@@ -420,7 +445,7 @@ export default function TransactionsTable({
                     ))
                   : (
                     <tr style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
-                      <td colSpan={9} style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }}>Loading line items…</td>
+                      <td colSpan={colCount} style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }}>Loading line items…</td>
                     </tr>
                   )
               )}

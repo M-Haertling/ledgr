@@ -31,10 +31,11 @@ export default function NotePicker({
         className="tx-icon-btn"
         onClick={() => setDialogOpen(true)}
         disabled={isPending}
-        style={{ color: hasNotes ? 'var(--primary)' : 'var(--text-muted)', opacity: hasNotes ? 1 : 0.7 }}
-        title={hasNotes ? 'Edit note' : 'Add note'}
+        style={{ color: hasNotes ? 'var(--primary)' : 'var(--text-muted)', opacity: hasNotes ? 1 : 0.5 }}
+        title={hasNotes ? `Note: ${currentNotes}` : 'Add note'}
+        aria-label={hasNotes ? 'Edit note' : 'Add note'}
       >
-        <Icon name="note" />
+        <Icon name="note" filled={hasNotes} />
       </button>
 
       <Modal
