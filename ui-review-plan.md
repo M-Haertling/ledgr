@@ -83,16 +83,16 @@ The page used most often gets clearer actions, a running total, and less visual 
 
 **Done when:** a category + date-range filter shows its total without paging, and a first-time viewer can tell split, note and tag icons apart without hovering.
 
-## Stage 3: Dashboard
+## Stage 3: Dashboard (implemented 2026-11-07)
 
 The landing page becomes a "what needs attention" view. Depends on Stage 1; reuses the Stage 2 totals query.
 
-- [ ] **Needs attention panel.** Uncategorized count (links to Transactions filtered to uncategorized), accounts with no import in 30+ days and their last date (links to Upload), and activities over budget.
-- [ ] **Spending summary.** Replace "Spent This Month" with the most recent month that has data, compared with the month before it and labeled with its month name, so stale data doesn't read as $0.00.
-- [ ] **Net Balance.** Either define it (label what it sums and whether transfers are included) or replace it with per-account totals.
-- [ ] **Recent transactions.** The last 10 rows, read-only, with a "View all" link.
-- [ ] **Active activities.** Each in-progress activity with a budget progress bar.
-- [ ] **Remove Quick Actions.** The nav and the panels above cover them; keep "Upload CSV" as the header action.
+- [x] **Needs attention panel.** Uncategorized count (links to Transactions filtered to uncategorized), accounts with no import in 30+ days and their last date (links to Upload), and activities over budget.
+- [x] **Spending summary.** Replace "Spent This Month" with the most recent month that has data, compared with the month before it and labeled with its month name, so stale data doesn't read as $0.00.
+- [x] **Net Balance.** Either define it (label what it sums and whether transfers are included) or replace it with per-account totals.
+- [x] **Recent transactions.** The last 10 rows, read-only, with a "View all" link.
+- [x] **Active activities.** Each in-progress activity with a budget progress bar.
+- [x] **Remove Quick Actions.** The nav and the panels above cover them; keep "Upload CSV" as the header action.
 
 **Done when:** opening the app with today's test data shows the ~400 uncategorized transactions and the 7-month import gap without any clicks.
 

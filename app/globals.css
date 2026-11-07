@@ -549,6 +549,25 @@ a:hover {
   font-size: 0.875rem;
 }
 
+/* Dashboard */
+.dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.attention-list { list-style: none; display: flex; flex-direction: column; }
+.attention-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  padding: 0.625rem 0; border-bottom: 1px solid var(--border);
+}
+.attention-list li:last-child { border-bottom: none; padding-bottom: 0; }
+.attention-list li:first-child { padding-top: 0; }
+.account-net-list { list-style: none; }
+.account-net-list li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.375rem 0; font-size: 0.875rem; }
+.activity-progress-list { display: flex; flex-direction: column; gap: 1.25rem; }
+
+/* Budget progress (BudgetBar) */
+.budget-bar { height: 8px; border-radius: 4px; background: var(--surface-muted); overflow: hidden; }
+.budget-bar-fill { height: 100%; background: var(--status-ok); border-radius: 4px; }
+.budget-bar-fill.over { background: var(--status-over); }
+.budget-text { margin-top: 0.375rem; font-size: 0.8rem; color: var(--text-muted); }
+
 /* Table view options */
 .table-options { display: flex; justify-content: flex-end; margin-bottom: 0.5rem; font-size: 0.8rem; color: var(--text-muted); }
 .table-options label { display: inline-flex; align-items: center; gap: 0.375rem; cursor: pointer; }
