@@ -96,15 +96,15 @@ The landing page becomes a "what needs attention" view. Depends on Stage 1; reus
 
 **Done when:** opening the app with today's test data shows the ~400 uncategorized transactions and the 7-month import gap without any clicks.
 
-## Stage 4: Reports
+## Stage 4: Reports (implemented 2026-11-07)
 
 Charts that answer a question at a glance. Depends on Stage 1.
 
-- [ ] **Over-time chart.** Show the top 5–6 groups plus "Other" (by total in the period), or switch to stacked monthly bars. Format the y-axis as currency.
-- [ ] **Pie.** Same top-N + "Other" rule, or replace with a horizontal bar chart and merge it with Group Breakdown so the empty space beside the long list goes away.
-- [ ] **Income out of spending.** Exclude income-type categories (Payment/Credit) and net-negative groups from spending views, or list them in a separate "Income & credits" section.
-- [ ] **Filters.** One behavior for the whole panel: everything applies instantly (matching Stage 2), no "Apply Filters" button.
-- [ ] **Drill-down.** Clicking a group bar or breakdown row opens Transactions filtered to that group and period.
+- [x] **Over-time chart.** Show the top 5–6 groups plus "Other" (by total in the period), or switch to stacked monthly bars. Format the y-axis as currency.
+- [x] **Pie.** Same top-N + "Other" rule, or replace with a horizontal bar chart and merge it with Group Breakdown so the empty space beside the long list goes away.
+- [x] **Income out of spending.** Exclude income-type categories (Payment/Credit) and net-negative groups from spending views, or list them in a separate "Income & credits" section.
+- [x] **Filters.** One behavior for the whole panel: everything applies instantly (matching Stage 2), no "Apply Filters" button.
+- [x] **Drill-down.** Clicking a group bar or breakdown row opens Transactions filtered to that group and period.
 
 **Done when:** the year-to-date view has no chart with more than about 7 series, and every number on the page can be traced to a filtered Transactions view in one click.
 

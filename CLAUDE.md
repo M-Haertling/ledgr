@@ -65,7 +65,8 @@ See `features.md`.
             - `UploadHistory.tsx`: Client component — paginated (20/page, `?page=`) table of uploads. Main row: uploaded at, account, file, **file dates** (span of every CSV row, duplicates included) vs **imported dates** (span of the transactions actually added, post-dedup), transaction count, uncategorized count, delete. A ▸ toggle expands a detail row with CSV row breakdown (total/new/duplicate/failed), money out/in, transfers, deleted-since count, and template. Counts link into the Transactions page filtered by `?uploadId=`; delete removes the upload and all its transactions. Legacy (backfilled) uploads are badged.
     - `/reports`: Financial reports with Recharts charts, preset date ranges, and filters.
         - `SpendingIncomeChart.tsx`: Monthly income vs expenses bar chart.
-        - `CategoryPieChart.tsx`: Spending by category pie chart.
+        - `ReportsFiltersClient.tsx`: Period/view/filter controls — every change applies instantly (no Apply button; Custom dates included).
+        - Page layout: the over-time line chart draws the top 6 groups by period total plus one "Other (N)" series (`splitTopN`), with a `$` y-axis. "Spending by Group" lists only groups with net spending (share bars, each row opens Transactions for that group + period); groups whose credits exceed spending (paychecks, card payments) go in a separate "Income & credits" card. The old pie chart was removed.
     - `/admin`: Admin panel with a raw SQL editor for direct database queries.
         - `SqlEditor.tsx`: Client component — SQL input, execute, and result table display.
     - `/backup`: Backup and restore interface for all database tables as CSV.
@@ -120,13 +121,15 @@ See `features.md`.
         - `amount.ts`: `transactionCost`, `sumTransactionCost`, `formatMoney`, `moneyClass` — `formatMoney(amount, { signed, isCredit })` is the **only** money formatter (`$1,234.50`, sign before the `$` as U+2212; `isCredit` renders an unsigned magnitude as `+$x` / `−$x`); `moneyClass(isCredit)` returns `money-in`/`money-out` (red = out, green = in; budget over/under uses `--status-over`/`--status-ok`). Don't hand-roll `toFixed`/`toLocaleString` for money. Also transaction amounts are stored as unsigned magnitudes with `isCredit` carrying the direction, so anything totalling transactions must apply the sign or refunds inflate the total. Used by activity cost totals (list, detail, per-update).
         - `accountType.ts`: `ACCOUNT_TYPES` and `accountTypeLabel` — normalizes legacy free-text account types ("credit", "savings", "bank") to display labels; the Accounts edit form keeps an unmatched legacy type selectable.
         - `color.ts`: `readableTextColor` — picks light/dark text for a user-chosen background color (WCAG luminance); used by the Tags page category chips.
-        - `chartColors.ts`: `distinctColors` — keeps each series' own category color but recolors later duplicates (two groups both orange) from `CHART_PALETTE`, so Reports lines/slices stay distinguishable. Applied to the over-time chart and the pie.
+        - `topN.ts`: `splitTopN(totals, n)` — the n largest keys (largest first) and the rest, for folding a chart's long tail into "Other".
+        - `chartColors.ts`: `distinctColors` — keeps each series' own category color but recolors later duplicates (two groups both orange) from `CHART_PALETTE`, so Reports lines/slices stay distinguishable. Applied to the over-time chart.
         - `csv.ts`: `parseCsvRows` / `parseCsvRecords` — RFC 4180 CSV parsing (quoted fields containing commas or newlines, `""` escapes, CRLF, BOM). Shared by the upload form's file preview and the `/api/restore` route so neither hand-rolls a naive `split(',')`. `repairSplitAmounts` (applied by the upload form) rejoins money values like Citi's unquoted `-$ 2,021.24` that RFC 4180 splits on the thousands comma — only on rows wider than the header, so well-formed rows are untouched.
     - `openapi.ts`: Builds the OpenAPI 3.0.3 spec from all Zod schemas using `@asteasolutions/zod-to-openapi`.
 - `/__tests__`: Vitest unit tests mirroring the `lib/` structure.
     - `lib/utils/date.test.ts`: `parseDateOnly` / `formatDate` UTC-normalization tests.
     - `lib/utils/csv.test.ts`: `parseCsvRows` / `parseCsvRecords` quoting, escaping, and line-ending tests.
     - `lib/utils/display.test.ts`: `accountTypeLabel` and `readableTextColor`.
+    - `lib/utils/topN.test.ts`: `splitTopN` ranking, ties and empty input.
     - `lib/utils/chartColors.test.ts`: `distinctColors` duplicate/missing-color handling.
     - `lib/utils/amount.test.ts`: `transactionCost` / `sumTransactionCost` / `formatMoney` / `moneyClass` tests.
     - `lib/api/activities.test.ts`: `mergeActivityTransactions` dedup + credit-netting, and `syncActivityStatus` (DB mocked).

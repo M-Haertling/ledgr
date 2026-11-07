@@ -7,13 +7,15 @@ import { and, or, asc, eq, gte, lte, sql, inArray, exists, ne, isNotNull } from 
 import { alias } from 'drizzle-orm/pg-core';
 import Link from 'next/link';
 import SpendingIncomeChart from './SpendingIncomeChart';
-import CategoryPieChart from './CategoryPieChart';
-import SpendingByCategoryChart, { type MonthlyCategoryRow } from './SpendingByCategoryChart';
+import SpendingByCategoryChart, { type MonthlyCategoryRow, type ChartSeries } from './SpendingByCategoryChart';
+import { splitTopN } from '@/lib/utils/topN';
 import { distinctColors } from '@/lib/utils/chartColors';
 import ReportsFiltersClient from './ReportsFiltersClient';
 import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { formatMoney } from '@/lib/utils/amount';
+/** Most series the over-time chart draws; the rest are folded into "Other". */
+const MAX_SERIES = 6;
 const LONG_DATE: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric' };
 
 export default async function ReportsPage({
@@ -208,43 +210,47 @@ export default async function ReportsPage({
         .having(sql`sum(CASE WHEN NOT is_credit THEN amount::numeric ELSE -amount::numeric END) > 0`)
         .orderBy(sql`date_trunc('month', date) ASC`);
 
-  // Per month: the label plus one accumulated total per category/group key.
+  // Rank groups by their total over the period; draw the top few and fold the long tail
+  // into one "Other" series so the chart stays readable.
+  const keyOf = (id: number | null | undefined) => (id == null ? 'null' : String(id));
+  const keyTotals = new Map<string, number>();
+  monthlyCategoryData.forEach(row => {
+    const k = keyOf(row.categoryId);
+    keyTotals.set(k, (keyTotals.get(k) ?? 0) + parseFloat(row.amount));
+  });
+  const { top: topKeys, other: otherKeys } = splitTopN(keyTotals, MAX_SERIES);
+  const otherKeySet = new Set(otherKeys);
+
+  // Per month: the label plus one accumulated total per series key.
   const categorySpendingByMonth: Record<string, MonthlyCategoryRow> = {};
   monthlyCategoryData.forEach(row => {
     if (!categorySpendingByMonth[row.month]) {
       categorySpendingByMonth[row.month] = { month: row.month };
     }
-    categorySpendingByMonth[row.month][row.categoryId?.toString() || 'null'] = parseFloat(row.amount);
+    const k = keyOf(row.categoryId);
+    const target = otherKeySet.has(k) ? 'other' : k;
+    const r = categorySpendingByMonth[row.month];
+    r[target] = ((r[target] as number | undefined) ?? 0) + parseFloat(row.amount);
   });
   const stackedChartData = Object.values(categorySpendingByMonth);
 
-  const rawPieData = categorySpending
-    .filter(cat => parseFloat(cat.total) > 0)
-    .map(cat => ({
-      name: cat.categoryName || 'Uncategorized',
-      value: parseFloat(cat.total),
-      color: cat.categoryColor || '#94a3b8',
-      categoryId: cat.categoryId ?? null,
-    }));
-  const pieColors = distinctColors(rawPieData.map(d => d.color));
-  const pieData = rawPieData.map((d, i) => ({ ...d, color: pieColors[i] }));
-
-  // For SpendingByCategoryChart: only include categories that have >0 spending in at least one month
-  const activeChartCategoryIds = new Set(monthlyCategoryData.map(r => r.categoryId?.toString() ?? 'null'));
-  const rawChartCategories = groupBy === 'parent'
-    ? [
-        ...categorySpending
-          .filter(c => c.categoryId !== null && activeChartCategoryIds.has(c.categoryId.toString()))
-          .map(c => ({ id: c.categoryId as number, name: c.categoryName!, color: c.categoryColor ?? null })),
-        ...(includeUncategorized && activeChartCategoryIds.has('null') ? [{ id: null as null, name: 'Uncategorized', color: '#94a3b8' }] : []),
-      ]
-    : [
-        ...allCategories.filter(c => activeChartCategoryIds.has(c.id.toString())),
-        ...(includeUncategorized && activeChartCategoryIds.has('null') ? [{ id: null as null, name: 'Uncategorized', color: '#94a3b8' }] : []),
-      ];
-
+  const seriesMeta = new Map<string, { id: number | null; name: string; color: string | null }>();
+  seriesMeta.set('null', { id: null, name: 'Uncategorized', color: '#94a3b8' });
+  if (groupBy === 'parent') {
+    categorySpending.forEach(c => {
+      if (c.categoryId != null) seriesMeta.set(keyOf(c.categoryId), { id: c.categoryId, name: c.categoryName ?? 'Unnamed', color: c.categoryColor ?? null });
+    });
+  } else {
+    allCategories.forEach(c => seriesMeta.set(String(c.id), { id: c.id, name: c.name, color: c.color ?? null }));
+  }
+  const rawChartCategories = topKeys
+    .map(k => seriesMeta.get(k))
+    .filter((c): c is { id: number | null; name: string; color: string | null } => !!c);
   const seriesColors = distinctColors(rawChartCategories.map(c => c.color));
-  const chartCategories = rawChartCategories.map((c, i) => ({ ...c, color: seriesColors[i] }));
+  const chartCategories: ChartSeries[] = rawChartCategories.map((c, i) => ({ ...c, color: seriesColors[i] }));
+  if (otherKeys.length > 0) {
+    chartCategories.push({ id: 'other', name: `Other (${otherKeys.length})`, color: '#64748b' });
+  }
 
   const allAccounts = await db.query.accounts.findMany();
   const allTags = await db.query.tags.findMany();
@@ -258,7 +264,12 @@ export default async function ReportsPage({
   if (!includeUncategorized) basePresetParams.set('includeUncategorized', 'false');
   if (groupBy === 'parent') basePresetParams.set('groupBy', 'parent');
 
-  const totalCategorySpending = categorySpending.reduce((s, c) => s + Math.max(0, parseFloat(c.total)), 0);
+  // Groups whose credits outweigh their spending (paychecks, card payments, refunds) are
+  // income, not spending: list them separately so they don't distort the spending shares.
+  const spendingRows = categorySpending.filter(c => parseFloat(c.total) > 0);
+  const creditRows = categorySpending.filter(c => parseFloat(c.total) < 0);
+  const totalCategorySpending = spendingRows.reduce((sum, c) => sum + parseFloat(c.total), 0);
+  const totalCredits = creditRows.reduce((sum, c) => sum - parseFloat(c.total), 0);
 
   const fromDateStr = from.toISOString().split('T')[0];
   const toDateStr = to.toISOString().split('T')[0];
@@ -277,6 +288,13 @@ export default async function ReportsPage({
     return `/transactions?${p}`;
   }
 
+  /** Transactions filtered to one group/category and the current period. */
+  function catTxUrl(categoryId: number | null) {
+    return categoryId != null
+      ? buildTxUrl({ categoryIds: String(categoryId) })
+      : buildTxUrl({ categoryIds: '', uncategorized: 'true' });
+  }
+
   return (
     <div>
       <PageHeader title="Reports" subtitle="Spending and income over time, by category or group." />
@@ -293,31 +311,12 @@ export default async function ReportsPage({
             <Link href={`/reports?${new URLSearchParams({ ...Object.fromEntries(basePresetParams), preset: 'custom' })}`} className={`btn btn-sm ${preset === 'custom' ? 'active' : ''}`}>Custom</Link>
           </div>
 
-          {preset === 'custom' && (
-            <form className="flex gap-2 items-end" style={{ marginLeft: '0.5rem' }}>
-              <input type="hidden" name="preset" value="custom" />
-              {accountIds.length > 0 && <input type="hidden" name="accountIds" value={accountIds.join(',')} />}
-              {rawCategoryIds.length > 0 && <input type="hidden" name="categoryIds" value={rawCategoryIds.join(',')} />}
-              {tagIds.length > 0 && <input type="hidden" name="tagIds" value={tagIds.join(',')} />}
-              {!includeUncategorized && <input type="hidden" name="includeUncategorized" value="false" />}
-              {groupBy === 'parent' && <input type="hidden" name="groupBy" value="parent" />}
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">From</label>
-                <input type="date" name="from" className="form-input" defaultValue={fromStr || from.toISOString().split('T')[0]} />
-              </div>
-              <div className="form-group" style={{ marginBottom: 0 }}>
-                <label className="form-label">To</label>
-                <input type="date" name="to" className="form-input" defaultValue={toStr || to.toISOString().split('T')[0]} />
-              </div>
-              <button type="submit" className="btn btn-primary btn-sm mb-4">Apply</button>
-            </form>
-          )}
         </div>
 
         <ReportsFiltersClient
           preset={preset}
-          fromStr={fromStr || ''}
-          toStr={toStr || ''}
+          fromValue={fromStr || from.toISOString().split('T')[0]}
+          toValue={toStr || to.toISOString().split('T')[0]}
           initialAccountIds={accountIds.map(String)}
           initialCategoryIds={rawCategoryIds.map(String)}
           initialTagIds={tagIds.map(String)}
@@ -383,46 +382,58 @@ export default async function ReportsPage({
         />
       </div>
 
-      <div className="flex gap-4 mb-4 stack-sm">
-        {/* Category Pie Chart */}
-        <div className="card w-full">
-          <h2 className="card-title">Spending by {groupBy === 'parent' ? 'Group' : 'Category'}</h2>
-          <CategoryPieChart data={pieData} fromDate={fromDateStr} toDate={toDateStr} accountIds={txAccountIds} tagIds={txTagIds} />
-        </div>
-
-        {/* Category/Group breakdown bars */}
-        <div className="card w-full">
-          <h2 className="card-title">{groupBy === 'parent' ? 'Group' : 'Category'} Breakdown</h2>
-          <div className="mt-4">
-            {categorySpending.length === 0 ? (
-              <p className="text-muted">No data for this period.</p>
-            ) : (
-              categorySpending.map((cat, i) => {
-                const total = parseFloat(cat.total);
-                const percentage = totalCategorySpending > 0 ? (Math.max(0, total) / totalCategorySpending) * 100 : 0;
-                const catTxUrl = cat.categoryId != null
-                  ? buildTxUrl({ categoryIds: String(cat.categoryId) })
-                  : buildTxUrl({ categoryIds: '', uncategorized: 'true' });
-                return (
-                  <a key={i} className="mb-4" style={{ display: 'block', textDecoration: 'none', cursor: 'pointer' }}
-                    href={catTxUrl} target="_blank" rel="noopener noreferrer">
-                    <div className="flex justify-between items-center mb-1">
-                      <div className="flex items-center gap-2">
-                        <div style={{ width: '10px', height: '10px', borderRadius: '50%', backgroundColor: cat.categoryColor || '#94a3b8' }} />
-                        <span style={{ fontWeight: 500 }}>{cat.categoryName || 'Uncategorized'}</span>
-                      </div>
+      {/* Spending by group: share bars; every row opens the matching transactions */}
+      <div className="card mb-4">
+        <h2 className="card-title">Spending by {groupBy === 'parent' ? 'Group' : 'Category'}</h2>
+        {spendingRows.length === 0 ? (
+          <p className="text-muted">No spending for this period.</p>
+        ) : (
+          <div className="breakdown-list">
+            {spendingRows.map((cat, i) => {
+              const total = parseFloat(cat.total);
+              const share = totalCategorySpending > 0 ? (total / totalCategorySpending) * 100 : 0;
+              const color = cat.categoryColor || '#94a3b8';
+              return (
+                <a key={i} className="breakdown-row" href={catTxUrl(cat.categoryId)} target="_blank" rel="noopener noreferrer">
+                  <div className="flex justify-between items-center mb-1">
+                    <div className="flex items-center gap-2">
+                      <span className="color-dot" style={{ backgroundColor: color }} />
+                      <span style={{ fontWeight: 500 }}>{cat.categoryName || 'Uncategorized'}</span>
+                    </div>
+                    <span>
+                      <span className="text-muted" style={{ fontSize: '0.8rem', marginRight: '0.75rem' }}>{share.toFixed(0)}%</span>
                       <span style={{ fontWeight: 600 }}>{formatMoney(total)}</span>
-                    </div>
-                    <div style={{ width: '100%', height: '8px', backgroundColor: 'var(--bg)', borderRadius: '4px', overflow: 'hidden' }}>
-                      <div style={{ width: `${percentage}%`, height: '100%', backgroundColor: cat.categoryColor || '#94a3b8' }} />
-                    </div>
-                  </a>
-                );
-              })
-            )}
+                    </span>
+                  </div>
+                  <div className="breakdown-bar"><div style={{ width: `${share}%`, backgroundColor: color }} /></div>
+                </a>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {creditRows.length > 0 && (
+        <div className="card mb-4">
+          <h2 className="card-title">Income &amp; credits</h2>
+          <div className="list-item-subtitle mb-4">
+            {groupBy === 'parent' ? 'Groups' : 'Categories'} where credits exceed spending — {formatMoney(totalCredits, { signed: true })} in total, not counted as spending above.
+          </div>
+          <div className="breakdown-list">
+            {creditRows.map((cat, i) => (
+              <a key={i} className="breakdown-row" href={catTxUrl(cat.categoryId)} target="_blank" rel="noopener noreferrer">
+                <div className="flex justify-between items-center">
+                  <div className="flex items-center gap-2">
+                    <span className="color-dot" style={{ backgroundColor: cat.categoryColor || '#94a3b8' }} />
+                    <span style={{ fontWeight: 500 }}>{cat.categoryName || 'Uncategorized'}</span>
+                  </div>
+                  <span className="money-in" style={{ fontWeight: 600 }}>{formatMoney(-parseFloat(cat.total), { signed: true })}</span>
+                </div>
+              </a>
+            ))}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Spending by Account */}
       <div className="card">

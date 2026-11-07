@@ -4,9 +4,12 @@ import { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatMoney } from '@/lib/utils/amount';
 
-// Data key for a category column. Uncategorized (id null) maps to 'null'.
-function categoryKey(cat: { id: number | null }): string {
-  return cat.id !== null ? cat.id.toString() : 'null';
+/** One drawn series. `id: 'other'` is the folded long tail (no drill-down). */
+export type ChartSeries = { id: number | null | 'other'; name: string; color: string | null };
+
+// Data key for a series column. Uncategorized (id null) maps to 'null'.
+function categoryKey(cat: { id: number | null | 'other' }): string {
+  return cat.id !== null ? String(cat.id) : 'null';
 }
 
 function parseMonthRange(monthStr: string): { from: string; to: string } {
@@ -30,7 +33,7 @@ export default function SpendingByCategoryChart({
   tagIds = '',
 }: {
   data: MonthlyCategoryRow[];
-  categories: Array<{ id: number | null; name: string; color: string | null }>;
+  categories: ChartSeries[];
   accountIds?: string;
   tagIds?: string;
 }) {
@@ -66,7 +69,8 @@ export default function SpendingByCategoryChart({
     return <p style={{ color: 'var(--text-muted)' }}>No data for this period.</p>;
   }
 
-  const openCategoryMonth = (month: string, categoryId: number | null) => {
+  const openCategoryMonth = (month: string, categoryId: number | null | 'other') => {
+    if (categoryId === 'other') return;
     const { from, to } = parseMonthRange(month);
     const p = new URLSearchParams({ from, to });
     if (categoryId !== null) {
@@ -85,7 +89,7 @@ export default function SpendingByCategoryChart({
         <LineChart data={visibleData} margin={{ top: 20, right: 30, left: 0, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
           <XAxis dataKey="month" tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
-          <YAxis tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
+          <YAxis width={64} tickFormatter={(v) => formatMoney(Number(v)).replace(/\.00$/, '')} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
           <Tooltip
             wrapperStyle={{ zIndex: 100 }}
             contentStyle={{
