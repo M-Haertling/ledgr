@@ -28,10 +28,10 @@ export default function TransactionPicker({
   const [results, setResults] = useState<Transaction[]>([]);
   const [linked, setLinked] = useState<Set<number>>(new Set(linkedIds));
   const [isPending, startTransition] = useTransition();
-  const [loading, setLoading] = useState(false);
+  // True until the first search (run on open) returns; typing sets it again.
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     const timer = setTimeout(async () => {
       const txs = await getTransactionsForPicker(search);
       setResults(txs as Transaction[]);
@@ -64,7 +64,7 @@ export default function TransactionPicker({
           className="form-input"
           placeholder="Search by description…"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setLoading(true); }}
           autoFocus
         />
       </div>

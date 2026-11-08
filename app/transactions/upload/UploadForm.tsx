@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { deleteTemplate } from '@/lib/actions/mappings';
 import { parseCsvRows, repairSplitAmounts } from '@/lib/utils/csv';
@@ -44,17 +44,19 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
         // Ignore JSON parse errors
       }
     }
+    // Restore once on mount; `accounts` is only the fallback for a missing saved account.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const saveFormState = () => {
-    localStorage.setItem('uploadFormState', JSON.stringify({
-      accountId,
-      mapping,
-      amountMode,
-      templateName,
-      hasHeader,
-    }));
-  };
+  // Save the form whenever it changes (after the restore above), so a refresh keeps
+  // it. Saving here, not in each handler, means the saved copy is never one change behind.
+  const skipFirstSave = useRef(true);
+  useEffect(() => {
+    if (skipFirstSave.current) { skipFirstSave.current = false; return; }
+    try {
+      localStorage.setItem('uploadFormState', JSON.stringify({ accountId, mapping, amountMode, templateName, hasHeader }));
+    } catch { /* storage unavailable */ }
+  }, [accountId, mapping, amountMode, templateName, hasHeader]);
 
   const clearFormState = () => {
     localStorage.removeItem('uploadFormState');
@@ -62,23 +64,17 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
   const accountTemplates = templates.filter(t => t.accountId.toString() === accountId);
 
-  useEffect(() => {
-    if (selectedTemplateId) {
-      const template = templates.find(t => t.id.toString() === selectedTemplateId);
-      if (template) {
-        const config = template.config as Record<string, number>;
-        setMapping(config);
-        setTemplateName(template.name);
-        // Detect mode from saved config
-        if (config.credit !== undefined || config.debit !== undefined) {
-          setAmountMode('split');
-        } else {
-          setAmountMode('single');
-        }
-        saveFormState();
-      }
-    }
-  }, [selectedTemplateId, templates]);
+  /** Choose a saved template and apply its column mapping. */
+  const chooseTemplate = (id: string) => {
+    setSelectedTemplateId(id);
+    const template = templates.find(t => t.id.toString() === id);
+    if (!template) return;
+    const config = template.config as Record<string, number>;
+    setMapping(config);
+    setTemplateName(template.name);
+    // Detect mode from saved config
+    setAmountMode(config.credit !== undefined || config.debit !== undefined ? 'split' : 'single');
+  };
 
   const handleDeleteTemplate = async (templateId: number) => {
     await deleteTemplate(templateId);
@@ -195,7 +191,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               <select
                 className="form-select"
                 value={selectedTemplateId}
-                onChange={(e) => setSelectedTemplateId(e.target.value)}
+                onChange={(e) => chooseTemplate(e.target.value)}
                 style={{ flex: 1 }}
               >
                 <option value="">-- Select Template --</option>
@@ -232,7 +228,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               checked={hasHeader}
               onChange={(e) => {
                 setHasHeader(e.target.checked);
-                saveFormState();
               }}
             />
             <span style={{ fontSize: '0.875rem' }}>CSV has a header row</span>
@@ -256,7 +251,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                       setAmountMode('single');
                       const { credit, debit, ...rest } = mapping;
                       setMapping(rest);
-                      saveFormState();
                     }}
                   />
                   Single amount column
@@ -271,7 +265,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                       setAmountMode('split');
                       const { amount, isCredit, ...rest } = mapping;
                       setMapping(rest);
-                      saveFormState();
                     }}
                   />
                   Separate credit &amp; debit columns
@@ -300,7 +293,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                     } else {
                       setMapping({ ...mapping, [field.name]: parseInt(val) });
                     }
-                    saveFormState();
                   }}
                   required={field.required}
                 >

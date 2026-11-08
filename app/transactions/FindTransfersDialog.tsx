@@ -5,7 +5,8 @@ import Modal from '@/app/components/Modal';
 import TxAmount from '@/app/components/TxAmount';
 import { formatRowDate } from '@/lib/utils/date';
 import { findTransferPairs, linkTransferPairs } from '@/lib/actions/transactions';
-import type { TransferMatchResult, TransferMatchRow } from '@/lib/utils/transferMatching';
+import type { TransferMatchRow } from '@/lib/utils/transferMatching';
+import type { TransferPairsReport } from '@/lib/api/transferMatching';
 
 const pairKey = (outId: number, inId: number) => `${outId}:${inId}`;
 
@@ -32,7 +33,7 @@ export default function FindTransfersDialog({
   onClose: () => void;
   onLinked: (count: number) => void;
 }) {
-  const [result, setResult] = useState<TransferMatchResult | null>(null);
+  const [result, setResult] = useState<TransferPairsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [saving, startSaving] = useTransition();
@@ -119,6 +120,29 @@ export default function FindTransfersDialog({
             );
           })}
         </ul>
+      )}
+
+      {result && result.unpaired.length > 0 && (
+        <details style={{ marginTop: '1rem' }}>
+          <summary className="text-muted">
+            {result.unpaired.length} transfer{result.unpaired.length === 1 ? '' : 's'} with no linked partner
+          </summary>
+          <p className="text-muted" style={{ fontSize: '0.85rem' }}>
+            These are already marked as transfers, so they don&apos;t count as spending or income, but their other leg wasn&apos;t
+            found, usually because that account&apos;s statement for those dates isn&apos;t imported. Importing it lets them be paired here.
+          </p>
+          <ul className="transfer-ambiguous-list">
+            {result.unpaired.map((row) => (
+              <li key={row.id}>
+                <span className="transfer-leg-meta">{formatRowDate(row.date)}</span>
+                <span className="transfer-leg-desc" title={row.description}>{row.description}</span>
+                <span className="transfer-leg-meta">{row.accountName}</span>
+                <TxAmount amount={row.amount} isCredit={row.isCredit} type="transfer" />
+                <span className="transfer-leg-meta">{row.isCredit ? 'in' : 'out'}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
 
       {result && result.ambiguous.length > 0 && (

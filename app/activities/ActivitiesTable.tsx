@@ -51,11 +51,8 @@ function FilterDropdown({
   const [pending, setPending] = useState<Set<string>>(new Set(selected));
   const ref = useRef<HTMLDivElement>(null);
 
-  // Sync pending when parent clears externally
-  useEffect(() => {
-    if (!open) setPending(new Set(selected));
-  }, [selected.join(','), open]);
-
+  // Opening the panel (the toggle button below) copies `selected` into `pending`,
+  // so an external clear is always picked up the next time it opens.
   useEffect(() => {
     const handler = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);

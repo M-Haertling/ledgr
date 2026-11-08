@@ -17,6 +17,7 @@ async function loadCandidates(ids?: number[]): Promise<TransferMatchRow[]> {
       description: transactions.description,
       amount: transactions.amount,
       isCredit: transactions.isCredit,
+      type: transactions.type,
     })
     .from(transactions)
     .innerJoin(accounts, eq(transactions.accountId, accounts.id))
@@ -29,9 +30,24 @@ async function loadCandidates(ids?: number[]): Promise<TransferMatchRow[]> {
   return rows;
 }
 
+export type TransferPairsReport = TransferMatchResult & {
+  /**
+   * Rows already marked as a transfer that have no partner and no proposed match —
+   * usually because the other account's statement isn't imported. Newest first.
+   */
+  unpaired: TransferMatchRow[];
+};
+
 /** Likely transfer pairs (e.g. card payments) whose two legs aren't linked yet. */
-export async function findTransferPairs(): Promise<TransferMatchResult> {
-  return matchTransferPairs(await loadCandidates());
+export async function findTransferPairs(): Promise<TransferPairsReport> {
+  const rows = await loadCandidates();
+  const result = matchTransferPairs(rows);
+  const matched = new Set(result.pairs.flatMap((p) => [p.out.id, p.in.id]));
+  const ambiguous = new Set(result.ambiguous.map((a) => a.row.id));
+  const unpaired = rows
+    .filter((r) => r.type === 'transfer' && !matched.has(r.id) && !ambiguous.has(r.id))
+    .sort((a, b) => b.date.getTime() - a.date.getTime() || b.id - a.id);
+  return { ...result, unpaired };
 }
 
 /**

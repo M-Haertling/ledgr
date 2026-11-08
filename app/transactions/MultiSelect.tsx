@@ -36,9 +36,14 @@ export default function MultiSelect({
   const searchParams = useSearchParams();
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // Re-sync from props when the selection changes outside (URL change, Clear).
+  // Done during render, keyed on the joined ids, instead of in an effect.
+  const incomingKey = (value ?? selected).join(',');
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
     setChecked(new Set(value ?? selected));
-  }, [(value ?? selected).join(',')]);
+  }
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {

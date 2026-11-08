@@ -37,16 +37,20 @@ export default function ActivityPickerDialog({
   const [selectedUpdateId, setSelectedUpdateId] = useState<number | null>(null);
   const [isSaving, startSaving] = useTransition();
 
+  // Picking (or un-picking) an activity clears its events in the handler below;
+  // this only loads the chosen activity's events, ignoring a stale response.
   useEffect(() => {
-    if (!activity) {
-      setUpdates(null);
-      setSelectedUpdateId(null);
-      return;
-    }
+    if (!activity) return;
+    let cancelled = false;
+    getActivityUpdatesForSelect(activity.id).then((rows) => { if (!cancelled) setUpdates(rows as Update[]); });
+    return () => { cancelled = true; };
+  }, [activity]);
+
+  const chooseActivity = (a: Activity | null) => {
+    setActivity(a);
     setUpdates(null);
     setSelectedUpdateId(null);
-    getActivityUpdatesForSelect(activity.id).then((rows) => setUpdates(rows as Update[]));
-  }, [activity]);
+  };
 
   const filteredActivities = useMemo(() => {
     const q = activityFilter.trim().toLowerCase();
@@ -108,7 +112,7 @@ export default function ActivityPickerDialog({
                   return (
                     <button
                       key={a.id}
-                      onClick={() => setActivity(a)}
+                      onClick={() => chooseActivity(a)}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -147,7 +151,7 @@ export default function ActivityPickerDialog({
             <button
               className="btn btn-sm"
               style={{ border: '1px solid var(--border)' }}
-              onClick={() => setActivity(null)}
+              onClick={() => chooseActivity(null)}
               disabled={isSaving}
             >
               ← Back

@@ -66,26 +66,25 @@ export default function FiltersClient({
   const router = useRouter();
   const lastPushedSearch = useRef(initialSearch);
 
-  useEffect(() => {
+  // Re-sync from the URL (back/forward, Clear, links) during render whenever the
+  // incoming filters change, instead of mirroring props in effects.
+  const incomingKey = JSON.stringify([
+    initialSearch, initialFrom, initialTo, initialType, initialUncategorized,
+    initialAccountIds, initialCategoryIds, initialTagIds,
+  ]);
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
     setSearch(initialSearch);
-    lastPushedSearch.current = initialSearch;
     setFrom(initialFrom);
     setTo(initialTo);
     setType(initialType);
     setUncategorized(initialUncategorized);
-  }, [initialSearch, initialFrom, initialTo, initialType, initialUncategorized]);
-
-  useEffect(() => {
     setAccountIds(initialAccountIds);
-  }, [initialAccountIds.join(',')]);
-
-  useEffect(() => {
     setCategoryIds(initialCategoryIds);
-  }, [initialCategoryIds.join(',')]);
-
-  useEffect(() => {
     setTagIds(initialTagIds);
-  }, [initialTagIds.join(',')]);
+  }
+  useEffect(() => { lastPushedSearch.current = initialSearch; }, [initialSearch]);
 
   // The latest filters, read through a ref so the debounced search push (scheduled
   // in an earlier render) can't overwrite a filter changed while it was waiting.

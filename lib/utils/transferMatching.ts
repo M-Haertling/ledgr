@@ -12,6 +12,8 @@ export type TransferMatchRow = {
   /** Unsigned magnitude, as stored. */
   amount: string;
   isCredit: boolean;
+  /** Stored type; `transfer` for a row already marked as a transfer but not paired. */
+  type?: string;
 };
 
 export type TransferPair = {

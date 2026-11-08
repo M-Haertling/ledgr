@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MultiSelect from '../transactions/MultiSelect';
 
@@ -54,11 +54,19 @@ export default function ReportsFiltersClient({
 
   const router = useRouter();
 
-  useEffect(() => { setAccountIds(initialAccountIds); }, [initialAccountIds.join(',')]);
-  useEffect(() => { setCategoryIds(initialCategoryIds); }, [initialCategoryIds.join(',')]);
-  useEffect(() => { setTagIds(initialTagIds); }, [initialTagIds.join(',')]);
-  useEffect(() => { setIncludeUncategorized(initialIncludeUncategorized); }, [initialIncludeUncategorized]);
-  useEffect(() => { setFrom(fromValue); setTo(toValue); }, [fromValue, toValue]);
+  // Re-sync from the URL during render whenever the incoming filters change,
+  // instead of mirroring props in effects.
+  const incomingKey = JSON.stringify([initialAccountIds, initialCategoryIds, initialTagIds, initialIncludeUncategorized, fromValue, toValue]);
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
+    setAccountIds(initialAccountIds);
+    setCategoryIds(initialCategoryIds);
+    setTagIds(initialTagIds);
+    setIncludeUncategorized(initialIncludeUncategorized);
+    setFrom(fromValue);
+    setTo(toValue);
+  }
 
   /** Navigate with the current filters plus `o`. */
   function apply(o: Overrides = {}) {
