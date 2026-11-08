@@ -7,6 +7,7 @@ import { desc } from 'drizzle-orm';
 import { getAccountSummaries } from '@/lib/api/dashboard';
 import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 import EditAccountForm from './EditAccountForm';
+import { ACCOUNT_TYPES } from '@/lib/utils/accountType';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
 
@@ -40,11 +41,7 @@ export default async function AccountsPage() {
               <div className="form-group">
                 <label htmlFor="type" className="form-label">Account Type</label>
                 <select id="type" name="type" className="form-select" required>
-                  <option value="Checking">Checking</option>
-                  <option value="Savings">Savings</option>
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Investment">Investment</option>
-                  <option value="Other">Other</option>
+                  {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
               <div className="dialog-form-actions">
@@ -57,7 +54,7 @@ export default async function AccountsPage() {
 
       {allAccounts.length === 0 ? (
         <div className="card">
-          <p className="text-muted">No accounts yet. Use "+ New account" to add one.</p>
+          <p className="text-muted">No accounts yet. Add one with the New account button.</p>
         </div>
       ) : (
         <SetupTable columns={COLUMNS}>

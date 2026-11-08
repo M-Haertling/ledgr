@@ -8,6 +8,7 @@ import { ToastProvider, useToast } from '@/app/components/Toast';
 import { applyRulesToAll, applyRulesToUncategorized, deleteRule, runRule } from '@/lib/actions/rules';
 import CategorySelectOptions from './CategorySelectOptions';
 import RuleDialog, { EMPTY_RULE, type CategoryOption, type NamedOption, type RuleDraft } from './RuleDialog';
+import CategoryDot from '@/app/components/CategoryDot';
 
 export type RuleRow = {
   id: number;
@@ -262,7 +263,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                         <td>
                           {r.category ? (
                             <span className="rules-category">
-                              <span className="rules-dot" style={{ background: r.category.color || '#94a3b8' }} />
+                              <CategoryDot color={r.category.color} />
                               <span className="rules-ellipsis">{r.category.name}</span>
                             </span>
                           ) : (

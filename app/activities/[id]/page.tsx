@@ -4,14 +4,15 @@ import { db } from '@/lib/db';
 import { activities, activityUpdates, activityTransactions } from '@/lib/db/schema';
 import { eq, desc } from 'drizzle-orm';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
+import PageHeader from '@/app/components/PageHeader';
 import EditActivityForm from '../EditActivityForm';
 import AddUpdateForm from './AddUpdateForm';
 import UpdateCard from './UpdateCard';
 import { removeTransactionFromActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import { mergeActivityTransactions } from '@/lib/api/activities';
-import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import { formatMoney } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
 import Icon from '@/app/components/Icon';
 import BudgetBar from '@/app/components/BudgetBar';
 import { formatLongDate, formatRowDate } from '@/lib/utils/date';
@@ -71,34 +72,30 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
 
   return (
     <div>
-      <div className="flex gap-2 mb-4" style={{ alignItems: 'center' }}>
-        <Link href="/activities" className="text-muted" style={{ textDecoration: 'none', fontSize: '0.875rem' }}>
-          ← Activities
-        </Link>
-      </div>
-
-      {/* Activity Header */}
-      <div className="card mb-4" style={{ position: 'relative' }}>
-        <div className="flex gap-2 mb-2" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <h1 style={{ margin: 0, fontSize: '1.5rem', fontWeight: 700 }}>{activity.name}</h1>
-          <span
-            className="badge"
-            style={{
-              backgroundColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '22',
-              color: STATUS_COLORS[activity.status] ?? '#94a3b8',
-              borderColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '44',
-            }}
-          >
-            {activity.status}
+      <PageHeader
+        breadcrumb={{ href: '/activities', label: 'Activities' }}
+        title={
+          <span className="activity-title">
+            {activity.name}
+            <span
+              className="badge"
+              style={{
+                backgroundColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '22',
+                color: STATUS_COLORS[activity.status] ?? '#94a3b8',
+                borderColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '44',
+              }}
+            >
+              {activity.status}
+            </span>
+            {activity.type && <span className="badge">{activity.type}</span>}
           </span>
-          {activity.type && (
-            <span className="badge">{activity.type}</span>
-          )}
-        </div>
-        {activity.description && (
-          <p className="text-muted" style={{ marginBottom: '0.75rem', whiteSpace: 'pre-wrap' }}>{activity.description}</p>
-        )}
-        <div className="flex gap-4" style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+        }
+        subtitle={activity.description || undefined}
+      />
+
+      {/* Budget and dates; Edit sits in the card's corner and expands in place */}
+      <div className="card mb-4" style={{ position: 'relative' }}>
+        <div className="flex gap-4" style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.75rem', flexWrap: 'wrap', paddingRight: '4rem' }}>
           <span>{updates.length} update{updates.length !== 1 ? 's' : ''}</span>
           {startDate && (
             <span>Started: <span style={{ color: 'var(--text)' }}>{formatLongDate(startDate)}</span></span>
@@ -107,7 +104,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
             <span>Finished: <span style={{ color: 'var(--text)' }}>{formatLongDate(endDate)}</span></span>
           )}
         </div>
-        <div style={{ maxWidth: '26rem', marginBottom: '0.75rem' }}>
+        <div style={{ maxWidth: '26rem' }}>
           <BudgetBar spent={totalCost} budget={activity.budget ? parseFloat(activity.budget) : null} />
         </div>
         <EditActivityForm activity={activity} />
@@ -120,7 +117,6 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
 
       {/* Add update: top of the timeline */}
       <div className="card mb-4">
-        <h3 className="card-title" style={{ fontSize: '1rem' }}>Add update</h3>
         <AddUpdateForm activityId={activityId} />
       </div>
 
@@ -144,6 +140,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
       {uniqueTransactions.length > 0 && (
         <div className="card mb-4">
           <h2 className="card-title">All Linked Transactions ({uniqueTransactions.length})</h2>
+          <div className="table-container">
           <table className="table">
             <thead>
               <tr>
@@ -168,8 +165,8 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
                       {direct ? 'Direct' : 'Update'}
                     </span>
                   </td>
-                  <td className={moneyClass(transaction.isCredit)} style={{ textAlign: 'right', fontWeight: 500 }}>
-                    {formatMoney(transaction.amount, { isCredit: transaction.isCredit })}
+                  <td style={{ textAlign: 'right', fontWeight: 500 }}>
+                    <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} />
                   </td>
                   <td>
                     {direct && (
@@ -197,6 +194,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
               </tr>
             </tfoot>
           </table>
+          </div>
         </div>
       )}
 

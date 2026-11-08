@@ -61,7 +61,7 @@ export default function SpendingIncomeChart({
           <Legend itemSorter={null} />
           <Bar
             dataKey="income"
-            name="Income"
+            name="Income & credits"
             fill="var(--success)"
             radius={[3, 3, 0, 0]}
             style={{ cursor: 'pointer' }}
@@ -69,7 +69,7 @@ export default function SpendingIncomeChart({
           />
           <Bar
             dataKey="expenses"
-            name="Expenses"
+            name="Spending"
             fill="var(--danger)"
             radius={[3, 3, 0, 0]}
             style={{ cursor: 'pointer' }}

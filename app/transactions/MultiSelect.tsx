@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import CategoryDot from '@/app/components/CategoryDot';
 
 type Option = {
   id: number | string;
@@ -112,9 +113,8 @@ export default function MultiSelect({
                   checked={checked.has(String(opt.id))}
                   onChange={() => toggle(String(opt.id))}
                 />
-                {opt.color && (
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: opt.color, flexShrink: 0 }} />
-                )}
+                {/* Category options carry a color field (null when unset); accounts and tags don't. */}
+                {opt.color !== undefined && <CategoryDot color={opt.color} />}
                 {opt.name}
               </label>
             ))

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDateOnly, formatDate, formatRowDate, formatLongDate } from '@/lib/utils/date';
+import { parseDateOnly, formatDate, formatRowDate, formatLongDate, formatMonthYear, formatMonth } from '@/lib/utils/date';
 
 describe('parseDateOnly', () => {
   it('parses ISO YYYY-MM-DD to UTC midnight of that day', () => {
@@ -49,5 +49,13 @@ describe('formatRowDate / formatLongDate', () => {
   it('uses numeric style for rows and short-month style for headings', () => {
     expect(formatRowDate(d)).toBe('3/15/2026');
     expect(formatLongDate(d)).toBe('Mar 15, 2026');
+  });
+});
+
+describe('formatMonthYear / formatMonth', () => {
+  it('formats the UTC month regardless of timezone', () => {
+    expect(formatMonthYear(new Date('2026-04-01T00:00:00Z'))).toBe('April 2026');
+    expect(formatMonth(new Date('2026-03-01T00:00:00Z'))).toBe('March');
+    expect(formatMonthYear(null)).toBe('');
   });
 });

@@ -8,14 +8,13 @@ import Link from 'next/link';
 import TransactionsTable from './TransactionsTable';
 import FiltersClient from './FiltersClient';
 import AddTransactionDialog from './AddTransactionDialog';
-import { deduplicateTransactions } from '@/lib/actions/transactions';
+import TransactionsMenu from './TransactionsMenu';
 import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
 import { getTransactionTotals } from '@/lib/api/transactionTotals';
 import { formatMoney } from '@/lib/utils/amount';
 import PageHeader from '@/app/components/PageHeader';
-import OverflowMenu from '@/app/components/OverflowMenu';
 import { getActivitiesForSelect } from '@/lib/actions/activities';
 
 const PAGE_SIZE = 50;
@@ -141,14 +140,7 @@ export default async function TransactionsPage({
             <Link href="/transactions/upload" className="btn btn-primary">
               Upload CSV
             </Link>
-            <OverflowMenu>
-              <form action={async () => {
-                'use server';
-                await deduplicateTransactions();
-              }}>
-                <button type="submit" className="overflow-menu-item" role="menuitem">Deduplicate</button>
-              </form>
-            </OverflowMenu>
+            <TransactionsMenu />
           </>
         }
       />
@@ -187,7 +179,7 @@ export default async function TransactionsPage({
         uploadId={uploadId}
         accounts={allAccounts.map(a => ({ id: a.id, name: a.name }))}
         categoryOptions={categoryOptions}
-        tags={allTags.map(t => ({ id: t.id, name: `#${t.name}` }))}
+        tags={allTags.map(t => ({ id: t.id, name: t.name }))}
       />
 
       <div className="totals-bar" aria-label="Totals for the current filter">

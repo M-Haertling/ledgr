@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ db: {} }));
 
-import { findStaleAccounts, monthRange, percentChange } from '@/lib/api/dashboard';
+import { findStaleAccounts, monthRange, percentChange, lastCompleteMonth } from '@/lib/api/dashboard';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -63,5 +63,22 @@ describe('percentChange', () => {
 
   it('is null without a baseline', () => {
     expect(percentChange(10, 0)).toBeNull();
+  });
+});
+
+describe('lastCompleteMonth', () => {
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+
+  it('uses the previous month when the data stops partway through a month', () => {
+    expect(lastCompleteMonth(d('2026-04-03'))).toEqual(d('2026-03-01'));
+  });
+
+  it('uses the same month when the data reaches its last day', () => {
+    expect(lastCompleteMonth(d('2026-03-31'))).toEqual(d('2026-03-01'));
+    expect(lastCompleteMonth(d('2028-02-29'))).toEqual(d('2028-02-01'));
+  });
+
+  it('crosses a year boundary', () => {
+    expect(lastCompleteMonth(d('2026-01-15'))).toEqual(d('2025-12-01'));
   });
 });

@@ -129,7 +129,7 @@ Group the nav by how often pages are used and clear up terminology. Last, becaus
 - [x] **Terminology.** Rename Automation's rule groups (e.g. "Rule set") so "Group" means only a parent category, or rename parent categories to "Category group" consistently.
 - [x] **Admin.** Remove "Back to Dashboard"; use the standard `PageHeader`.
 
-**Done when:** the top nav shows at most 6 entries and every page uses `PageHeader` with no page-specific back buttons.
+**Done when:** the top nav shows at most 6 entries and every page uses `PageHeader` with no page-specific back buttons. (Amended in the follow-up: detail pages may show a small breadcrumb through `PageHeader`'s `breadcrumb` prop.)
 
 ## Sequencing & verification
 
@@ -150,3 +150,19 @@ Each stage is verified the same way:
 - Check the capture report for 0 console errors and 0px horizontal overflow.
 - `npx vitest run` passes, with new unit tests for shared helpers (`formatMoney`, totals query).
 - Update `CLAUDE.md` for any new components, helpers, or moved pages in the same change.
+
+## Follow-up: review fixes (implemented 2026-11-07)
+
+A review of Stages 1–6 found one regression, a few bugs, figures that didn't agree with each other, and phone tables that hid the amount. Fixed:
+
+- [x] **Deduplicate works again.** The "⋯" menu closed (and unmounted the form) before the submit ran. The menu now closes after the click, and Deduplicate reports its result as a toast.
+- [x] **Small bugs.** Tag filters showed `##Tag`. A debounced search could overwrite a date changed while it was waiting. Three empty states had lint errors.
+- [x] **Transfers are neutral.** Transfer amounts render as `⇄ $x` in muted text everywhere (`TxAmount`), never as red/green money in or out.
+- [x] **Find transfer pairs.** A review dialog (Transactions "⋯" menu, and a Dashboard "Needs attention" row) proposes unlinked debit/credit pairs of the same amount in two accounts within 5 days, and links the checked ones. Ambiguous rows are listed for one-at-a-time linking.
+- [x] **One definition of spending.** Each group's net (debits − credits, no transfers): net > 0 is spending, net < 0 is income & credits, with uncategorized split by direction. The Reports cards, lists and monthly bars, and the Dashboard card, all use it, so the cards equal the lists.
+- [x] **Dashboard spending card** shows the last complete month vs the month before. Before, it compared 3 days of April with all of March.
+- [x] **Consistency.** Category dots on every category name (neutral when unset). Reports chart and list share colors. Accent "Uncategorized" chip on the Dashboard. Stale accounts with the same last import collapse into one row. Month and date labels go through `lib/utils/date.ts`. Activity detail uses `PageHeader` with a breadcrumb and a compact add-update box.
+- [x] **Phone rows.** Below 768px, transaction rows (Transactions, Dashboard) stack into two-line cards, so description, amount and category are visible without scrolling.
+- [x] **Cleanup.** Removed duplicate nav CSS, a do-nothing helper and a hard-coded account-type list. Moved the active-activity filter into SQL, counted split parents in account totals, and made sortable setup headers keyboard buttons.
+
+Correction to the review: in the test data, the Payment/Credit category ($49.8k) is mostly payroll deposits, i.e. real income. Card payments there were already transfers. The real transfer gap is 51 transfers with no linked partner, most of them because the card side (Quicksilver, data ends 2025-12-10) isn't imported.

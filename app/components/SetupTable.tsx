@@ -35,10 +35,16 @@ export default function SetupTable({
               <th
                 key={i}
                 className={c.onSort ? 'sortable' : undefined}
-                onClick={c.onSort}
                 style={c.align ? { textAlign: c.align } : undefined}
               >
-                {c.srOnly ? <span className="sr-only">{c.label}</span> : c.label}
+                {c.srOnly ? (
+                  <span className="sr-only">{c.label}</span>
+                ) : c.onSort ? (
+                  // A real button so sorting works from the keyboard too.
+                  <button type="button" className="th-sort-btn" onClick={c.onSort}>{c.label}</button>
+                ) : (
+                  c.label
+                )}
               </th>
             ))}
           </tr>

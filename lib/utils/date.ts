@@ -71,3 +71,13 @@ export function formatRowDate(value: Date | string | null | undefined): string {
 export function formatLongDate(value: Date | string | null | undefined): string {
   return formatDate(value, { year: 'numeric', month: 'short', day: 'numeric' });
 }
+
+/** Month heading: `April 2026`. */
+export function formatMonthYear(value: Date | string | null | undefined): string {
+  return formatDate(value, { year: 'numeric', month: 'long' });
+}
+
+/** Month name alone, for a nearby comparison: `April`. */
+export function formatMonth(value: Date | string | null | undefined): string {
+  return formatDate(value, { month: 'long' });
+}

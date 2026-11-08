@@ -83,6 +83,7 @@ export default function MainNav() {
       href={l.href}
       className={`${className}${active === l.href ? ' active' : ''}`}
       aria-current={active === l.href ? 'page' : undefined}
+      role={className === 'nav-group-link' ? 'menuitem' : undefined}
       onClick={close}
     >
       {l.label}

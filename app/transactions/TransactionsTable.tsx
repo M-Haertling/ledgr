@@ -13,6 +13,7 @@ import ActivityPickerDialog from './ActivityPickerDialog';
 import { getTransactionSplits, type SplitItem } from '@/lib/actions/transactions';
 import { formatDate } from '@/lib/utils/date';
 import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
 
 function normalizeDesc(desc: string): string {
   return desc
@@ -70,7 +71,6 @@ function getSuggestions(
 const ACCOUNT_COLORS = ['#2563eb', '#059669', '#d97706', '#9333ea', '#db2777', '#0891b2', '#65a30d', '#ea580c'];
 /** Stable per-account dot color so accounts are tellable apart at a glance. */
 const accountColor = (id: number) => ACCOUNT_COLORS[id % ACCOUNT_COLORS.length];
-const shortAccountName = (name: string) => name; // ellipsised by CSS; full name on hover
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 type Activity = { id: number; name: string; status: string; type: string | null };
@@ -271,7 +271,7 @@ export default function TransactionsTable({
         </label>
       </div>
       <div className="table-container">
-        <table className="table table-transactions">
+        <table className="table table-transactions table-stack">
           <thead>
             <tr>
               <th style={{ width: '1%', textAlign: 'center' }}>
@@ -312,23 +312,23 @@ export default function TransactionsTable({
               return (
               <Fragment key={tx.id}>
               <tr style={selected.has(tx.id) ? { background: 'var(--bg-hover, rgba(59,130,246,0.08))' } : undefined}>
-                <td style={{ textAlign: 'center' }}>
+                <td className="c-select" style={{ textAlign: 'center' }}>
                   <input
                     type="checkbox"
                     checked={selected.has(tx.id)}
                     onChange={() => toggleOne(tx.id)}
                   />
                 </td>
-                <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                <td className="c-date" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                   {formatDate(tx.date)}
                 </td>
                 {showEntryDate && (
-                  <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
+                  <td className="c-entry" style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
                     {formatDate(tx.createdAt)}
                   </td>
                 )}
-                <td className="tx-desc" title={tx.description}>
-                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <td className="tx-desc c-desc" title={tx.description}>
+                  <div className="c-desc-text">
                     {tx.isSplit && (
                       <button
                         onClick={() => toggleExpand(tx.id)}
@@ -350,13 +350,13 @@ export default function TransactionsTable({
                     </div>
                   )}
                 </td>
-                <td>
+                <td className="c-account">
                   <span className="account-chip" title={tx.account.name}>
                     <span className="color-dot" style={{ backgroundColor: accountColor(tx.account.id) }} />
-                    <span>{shortAccountName(tx.account.name)}</span>
+                    <span>{tx.account.name}</span>
                   </span>
                 </td>
-                <td>
+                <td className="c-category">
                   <CategoryPicker
                     transactionId={tx.id}
                     currentCategoryId={tx.categoryId}
@@ -366,7 +366,7 @@ export default function TransactionsTable({
                     isSplit={tx.isSplit}
                   />
                 </td>
-                <td>
+                <td className="c-type">
                   <TypePicker
                     transactionId={tx.id}
                     currentType={tx.type}
@@ -374,12 +374,10 @@ export default function TransactionsTable({
                     date={tx.date}
                   />
                 </td>
-                <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  <span className={moneyClass(tx.isCredit)}>
-                    {formatMoney(tx.amount, { isCredit: tx.isCredit })}
-                  </span>
+                <td className="c-amount" style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
+                  <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} />
                 </td>
-                <td>
+                <td className="c-actions">
                   <div className="flex" style={{ gap: '0.25rem', alignItems: 'center', justifyContent: 'center' }}>
                     <NotePicker
                       transactionId={tx.id}
@@ -424,28 +422,28 @@ export default function TransactionsTable({
               {tx.isSplit && isExpanded && (
                 splitsCache[tx.id]
                   ? splitsCache[tx.id].map((item) => (
-                      <tr key={`split-${item.id}`} style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
+                      <tr key={`split-${item.id}`} className="tx-subrow" style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
                         <td />
                         <td colSpan={showEntryDate ? 2 : 1} />
-                        <td style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }} title={item.description}>
+                        <td className="c-desc" style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }} title={item.description}>
                           ↳ {item.description}
                         </td>
                         <td />
-                        <td style={{ color: 'var(--text-muted)' }}>
+                        <td className="c-category" style={{ color: 'var(--text-muted)' }}>
                           {item.category?.name ?? 'Uncategorized'}
                         </td>
                         <td />
-                        <td className={moneyClass(tx.isCredit)} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <td className={`c-amount ${moneyClass(tx.isCredit)}`} style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           {formatMoney(item.amount, { isCredit: tx.isCredit })}
                         </td>
-                        <td style={{ textAlign: 'center', color: 'var(--text-muted)' }} title={item.notes ?? ''}>
+                        <td className="c-actions" style={{ textAlign: 'center', color: 'var(--text-muted)' }} title={item.notes ?? ''}>
                           {item.notes ? <Icon name="note" size={13} /> : ''}
                         </td>
                       </tr>
                     ))
                   : (
-                    <tr style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
-                      <td colSpan={colCount} style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }}>Loading line items…</td>
+                    <tr className="tx-subrow" style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
+                      <td className="c-desc" colSpan={colCount} style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }}>Loading line items…</td>
                     </tr>
                   )
               )}

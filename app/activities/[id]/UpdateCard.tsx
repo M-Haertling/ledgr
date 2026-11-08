@@ -6,7 +6,8 @@ import TransactionPicker from './TransactionPicker';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import { formatLongDate, formatRowDate } from '@/lib/utils/date';
 import Icon from '@/app/components/Icon';
-import { sumTransactionCost, formatMoney, moneyClass } from '@/lib/utils/amount';
+import { sumTransactionCost, formatMoney } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
 
 const STATUS_OPTIONS = ['', 'TODO', 'Planning', 'Started', 'Finished'];
 
@@ -23,6 +24,7 @@ type Transaction = {
   description: string;
   amount: string;
   isCredit: boolean;
+  type?: string | null;
   account: { name: string };
 };
 
@@ -164,7 +166,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
                 <span style={{ color: 'var(--text-muted)' }}>{formatRowDate(transaction.date)}</span>
                 <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{transaction.description}</span>
                 <span style={{ color: 'var(--text-muted)' }}>{transaction.account.name}</span>
-                <span className={moneyClass(transaction.isCredit)} style={{ fontWeight: 600 }}>{formatMoney(transaction.amount, { isCredit: transaction.isCredit })}</span>
+                <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} style={{ fontWeight: 600 }} />
                 <ConfirmDeleteButton
                   action={unlinkTransaction.bind(null, update.id, transaction.id)}
                   className="icon-btn icon-btn-danger"

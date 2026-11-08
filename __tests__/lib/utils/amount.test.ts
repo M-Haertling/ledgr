@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { transactionCost, sumTransactionCost, formatMoney, moneyClass } from '@/lib/utils/amount';
+import { transactionCost, sumTransactionCost, formatMoney, moneyClass, formatTransferAmount } from '@/lib/utils/amount';
 
 describe('transactionCost', () => {
   it('treats a debit as a positive cost', () => {
@@ -60,5 +60,16 @@ describe('moneyClass', () => {
   it('maps direction to a color class', () => {
     expect(moneyClass(true)).toBe('money-in');
     expect(moneyClass(false)).toBe('money-out');
+  });
+});
+
+describe('formatTransferAmount', () => {
+  it('renders an unsigned amount with no direction sign', () => {
+    expect(formatTransferAmount('4703.73')).toBe('$4,703.73');
+    expect(formatTransferAmount(-3000)).toBe('$3,000.00');
+  });
+
+  it('renders unparseable input as $0.00', () => {
+    expect(formatTransferAmount('abc')).toBe('$0.00');
   });
 });

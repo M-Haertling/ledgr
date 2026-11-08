@@ -4,13 +4,13 @@ import { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { formatMoney } from '@/lib/utils/amount';
 
-/** One drawn series. `id: 'other'` is the folded long tail (no drill-down). */
-export type ChartSeries = { id: number | null | 'other'; name: string; color: string | null };
+/**
+ * One drawn series: `key` is its data column, `drill` the Transactions filters that
+ * reproduce it (merged with the month's dates), or null for the folded "Other".
+ */
+export type ChartSeries = { key: string; name: string; color: string; drill: Record<string, string> | null };
 
-// Data key for a series column. Uncategorized (id null) maps to 'null'.
-function categoryKey(cat: { id: number | null | 'other' }): string {
-  return cat.id !== null ? String(cat.id) : 'null';
-}
+const categoryKey = (cat: ChartSeries) => cat.key;
 
 function parseMonthRange(monthStr: string): { from: string; to: string } {
   const [mon, year] = monthStr.split(' ');
@@ -69,15 +69,10 @@ export default function SpendingByCategoryChart({
     return <p style={{ color: 'var(--text-muted)' }}>No data for this period.</p>;
   }
 
-  const openCategoryMonth = (month: string, categoryId: number | null | 'other') => {
-    if (categoryId === 'other') return;
+  const openCategoryMonth = (month: string, drill: ChartSeries['drill']) => {
+    if (!drill) return;
     const { from, to } = parseMonthRange(month);
-    const p = new URLSearchParams({ from, to });
-    if (categoryId !== null) {
-      p.set('categoryIds', String(categoryId));
-    } else {
-      p.set('uncategorized', 'true');
-    }
+    const p = new URLSearchParams({ from, to, ...drill });
     if (accountIds) p.set('accountIds', accountIds);
     if (tagIds) p.set('tagIds', tagIds);
     window.open(`/transactions?${p}`, '_blank');
@@ -107,11 +102,11 @@ export default function SpendingByCategoryChart({
               <Line
                 key={dataKey}
                 dataKey={dataKey}
-                stroke={cat.color || '#94a3b8'}
+                stroke={cat.color}
                 name={cat.name}
                 dot={false}
                 activeDot={{ r: 5, style: { cursor: 'pointer' } }}
-                onClick={(d) => openCategoryMonth((d as unknown as { month: string }).month, cat.id)}
+                onClick={(d) => openCategoryMonth((d as unknown as { month: string }).month, cat.drill)}
               />
             );
           })}
@@ -121,7 +116,7 @@ export default function SpendingByCategoryChart({
         {categories.map((cat) => {
           const dataKey = categoryKey(cat);
           const hidden = hiddenKeys.has(dataKey);
-          const color = cat.color || '#94a3b8';
+          const color = cat.color;
           return (
             <button
               key={dataKey}

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
-import { formatLongDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
 import { ACCOUNT_TYPES, accountTypeLabel } from '@/lib/utils/accountType';
 
@@ -74,7 +74,7 @@ export default function EditAccountForm({
       <td className={`num ${transactionCount === 0 ? '' : net < 0 ? 'money-out' : 'money-in'}`}>
         {transactionCount === 0 ? <span className="text-muted">—</span> : formatMoney(net, { signed: true })}
       </td>
-      <td>{lastImport ? formatLongDate(lastImport) : <span className="text-muted">Never</span>}</td>
+      <td>{lastImport ? formatRowDate(lastImport) : <span className="text-muted">Never</span>}</td>
       <td>
         <div className="row-actions">
           <button

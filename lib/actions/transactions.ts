@@ -9,6 +9,7 @@ import {
   updateTransactionCategory as updateCategoryHelper,
 } from '@/lib/api/transactions';
 import { parseDateOnly } from '@/lib/utils/date';
+import { findTransferPairs as findTransferPairsHelper, linkTransferPairs as linkTransferPairsHelper } from '@/lib/api/transferMatching';
 
 export async function updateTransactionCategory(transactionId: number, categoryId: number | null) {
   await updateCategoryHelper(transactionId, categoryId);
@@ -72,8 +73,11 @@ export async function findTransferCandidates(transactionId: number): Promise<Tra
     ),
   });
 
+  // The other leg of a transfer lives in a different account; closest date first.
+  const distance = (d: Date) => Math.abs(d.getTime() - tx.date.getTime());
   return candidates
-    .filter(c => c.id !== transactionId)
+    .filter(c => c.id !== transactionId && c.accountId !== tx.accountId)
+    .sort((a, b) => distance(a.date) - distance(b.date))
     .map(c => ({
       id: c.id,
       date: c.date,
@@ -220,4 +224,21 @@ async function deleteSplitChildren(parentId: number): Promise<void> {
   const ids = children.map(r => r.id);
   await db.delete(transactionTags).where(inArray(transactionTags.transactionId, ids));
   await db.delete(transactions).where(inArray(transactions.id, ids));
+}
+
+/** Likely transfer pairs (e.g. card payments) whose legs aren't linked yet; see `lib/api/transferMatching.ts`. */
+export async function findTransferPairs() {
+  return findTransferPairsHelper();
+}
+
+/** Link reviewed `[outId, inId]` pairs as transfers. Returns how many were linked. */
+export async function linkTransferPairs(pairs: [number, number][]): Promise<number> {
+  const clean = (Array.isArray(pairs) ? pairs : []).filter(
+    (p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && n > 0),
+  );
+  const linked = await linkTransferPairsHelper(clean);
+  revalidatePath('/transactions');
+  revalidatePath('/');
+  revalidatePath('/reports');
+  return linked;
 }

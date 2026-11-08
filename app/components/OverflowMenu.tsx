@@ -41,7 +41,9 @@ export default function OverflowMenu({
         ⋯
       </button>
       {open && (
-        <div className="overflow-menu-panel" role="menu" onClick={() => setOpen(false)}>
+        // Close after the click has finished: closing synchronously unmounts the item
+        // before the browser runs its default action (e.g. a form submit).
+        <div className="overflow-menu-panel" role="menu" onClick={() => setTimeout(() => setOpen(false), 0)}>
           {children}
         </div>
       )}

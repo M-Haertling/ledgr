@@ -3,8 +3,9 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import PageHeader from '@/app/components/PageHeader';
 import BudgetBar from '@/app/components/BudgetBar';
-import { formatMoney, moneyClass } from '@/lib/utils/amount';
-import { formatLongDate, formatRowDate } from '@/lib/utils/date';
+import { formatMoney } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
+import { formatLongDate, formatRowDate, formatMonth, formatMonthYear } from '@/lib/utils/date';
 import {
   findStaleAccounts,
   percentChange,
@@ -13,30 +14,43 @@ import {
   getUncategorizedCount,
   getActiveActivities,
   getRecentTransactions,
+  getUnlinkedTransferCount,
+  type StaleAccount,
 } from '@/lib/api/dashboard';
 
-const monthName = (d: Date) => d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
-const shortMonth = (d: Date) => d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long' });
+/** Stale accounts that share a last-import day collapse into one attention row. */
+function groupByLastImport(accounts: StaleAccount[]): StaleAccount[][] {
+  const groups = new Map<string, StaleAccount[]>();
+  for (const a of accounts) {
+    const k = a.lastImport ? formatRowDate(a.lastImport) : 'never';
+    const list = groups.get(k);
+    if (list) list.push(a);
+    else groups.set(k, [a]);
+  }
+  return [...groups.values()];
+}
 
 export default async function Home() {
   const now = new Date();
-  const [spending, accountSummaries, uncategorized, activeActivities, recent] = await Promise.all([
+  const [spending, accountSummaries, uncategorized, activeActivities, recent, unlinkedTransfers] = await Promise.all([
     getSpendingSummary(),
     getAccountSummaries(),
     getUncategorizedCount(),
     getActiveActivities(),
     getRecentTransactions(10),
+    getUnlinkedTransferCount(),
   ]);
 
-  const staleAccounts = findStaleAccounts(accountSummaries, now);
+  const staleGroups = groupByLastImport(findStaleAccounts(accountSummaries, now));
   const overBudget = activeActivities.filter((a) => a.budget != null && a.spent > a.budget);
-  const attentionCount = (uncategorized > 0 ? 1 : 0) + staleAccounts.length + overBudget.length;
+  const attentionCount = (uncategorized > 0 ? 1 : 0) + (unlinkedTransfers > 0 ? 1 : 0) + staleGroups.length + overBudget.length;
 
   const change = spending.month ? percentChange(spending.spent, spending.prevSpent) : null;
-  const isCurrentMonth =
+  // The card shows the last complete month; say so when newer (partial) data exists.
+  const hasNewerData =
     spending.month != null &&
-    spending.month.getUTCFullYear() === now.getUTCFullYear() &&
-    spending.month.getUTCMonth() === now.getUTCMonth();
+    spending.lastTransactionDate != null &&
+    spending.lastTransactionDate.getTime() >= new Date(Date.UTC(spending.month.getUTCFullYear(), spending.month.getUTCMonth() + 1, 1)).getTime();
 
   return (
     <div>
@@ -60,17 +74,35 @@ export default async function Home() {
                 <Link href="/transactions?uncategorized=true">Review →</Link>
               </li>
             )}
-            {staleAccounts.map((a) => (
-              <li key={a.id}>
+            {unlinkedTransfers > 0 && (
+              <li>
                 <span>
-                  <strong>{a.name}</strong>{' '}
-                  {a.lastImport
-                    ? <>last imported {formatLongDate(a.lastImport)} <span className="text-muted">({a.daysAgo} days ago)</span></>
-                    : 'has never been imported'}
+                  <strong>{unlinkedTransfers.toLocaleString()}</strong> likely transfer pair{unlinkedTransfers === 1 ? '' : 's'} (such as card payments) {unlinkedTransfers === 1 ? 'isn’t' : 'aren’t'} linked yet
                 </span>
-                <Link href="/transactions/upload">Upload →</Link>
+                <Link href="/transactions?findTransfers=1">Review →</Link>
               </li>
-            ))}
+            )}
+            {staleGroups.map((group) => {
+              const first = group[0];
+              const when = first.lastImport
+                ? <>last imported {formatLongDate(first.lastImport)} <span className="text-muted">({first.daysAgo} days ago)</span></>
+                : 'never imported';
+              return (
+                <li key={first.id}>
+                  <span>
+                    {group.length === 1 ? (
+                      <><strong>{first.name}</strong> {first.lastImport ? when : 'has never been imported'}</>
+                    ) : (
+                      <>
+                        <strong>{group.length} accounts</strong> {when}
+                        <span className="attention-detail">{group.map((a) => a.name).join(' · ')}</span>
+                      </>
+                    )}
+                  </span>
+                  <Link href="/transactions/upload">Upload →</Link>
+                </li>
+              );
+            })}
             {overBudget.map((a) => (
               <li key={a.id}>
                 <span>
@@ -87,18 +119,19 @@ export default async function Home() {
       <div className="dashboard-grid mb-4">
         <div className="card">
           <div className="list-item-subtitle">
-            {spending.month ? `Spent in ${monthName(spending.month)}` : 'Spending'}
+            {spending.month ? `Spent in ${formatMonthYear(spending.month)}` : 'Spending'}
           </div>
           <div style={{ fontSize: '2rem', fontWeight: 700 }}>{formatMoney(spending.spent)}</div>
           {spending.month && spending.prevMonth && (
             <div className="list-item-subtitle">
-              {formatMoney(spending.prevSpent)} in {shortMonth(spending.prevMonth)}
+              {formatMoney(spending.prevSpent)} in {formatMonth(spending.prevMonth)}
               {change != null && <> · {change >= 0 ? '+' : '−'}{Math.abs(change).toFixed(0)}%</>}
             </div>
           )}
-          {spending.month && !isCurrentMonth && spending.lastTransactionDate && (
+          {spending.month && spending.lastTransactionDate && (
             <div className="list-item-subtitle" style={{ marginTop: '0.25rem' }}>
-              Most recent month with data — newest transaction is {formatRowDate(spending.lastTransactionDate)}.
+              Last complete month{hasNewerData && <> — newest transaction is {formatRowDate(spending.lastTransactionDate)}</>}.
+              Net of refunds; transfers excluded.
             </div>
           )}
           {!spending.month && <p className="text-muted">No spending recorded yet.</p>}
@@ -133,7 +166,7 @@ export default async function Home() {
           <p className="text-muted">No transactions yet.</p>
         ) : (
           <div className="table-container">
-            <table className="table">
+            <table className="table table-stack">
               <thead>
                 <tr>
                   <th>Date</th>
@@ -146,20 +179,20 @@ export default async function Home() {
               <tbody>
                 {recent.map((t) => (
                   <tr key={t.id}>
-                    <td className="text-muted">{formatRowDate(t.date)}</td>
-                    <td>{t.description}</td>
-                    <td className="text-muted">{t.account.name}</td>
-                    <td>
+                    <td className="c-date text-muted">{formatRowDate(t.date)}</td>
+                    <td className="c-desc"><div className="c-desc-text">{t.description}</div></td>
+                    <td className="c-account text-muted">{t.account.name}</td>
+                    <td className="c-category">
                       {t.category
                         ? t.category.name
                         : t.type === 'transfer'
                           ? <span className="text-muted">Transfer</span>
                           : t.isSplit
                             ? <span className="text-muted">Split</span>
-                            : <span className="text-muted">Uncategorized</span>}
+                            : <span className="chip-accent">Uncategorized</span>}
                     </td>
-                    <td className={moneyClass(t.isCredit)} style={{ textAlign: 'right', fontWeight: 600 }}>
-                      {formatMoney(t.amount, { isCredit: t.isCredit })}
+                    <td className="c-amount" style={{ textAlign: 'right', fontWeight: 600 }}>
+                      <TxAmount amount={t.amount} isCredit={t.isCredit} type={t.type} />
                     </td>
                   </tr>
                 ))}

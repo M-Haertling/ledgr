@@ -87,11 +87,15 @@ export default function FiltersClient({
     setTagIds(initialTagIds);
   }, [initialTagIds.join(',')]);
 
-  const current: FilterState = { search, from, to, type, uncategorized, accountIds, categoryIds, tagIds };
+  // The latest filters, read through a ref so the debounced search push (scheduled
+  // in an earlier render) can't overwrite a filter changed while it was waiting.
+  const currentRef = useRef<FilterState>({ search, from, to, type, uncategorized, accountIds, categoryIds, tagIds });
+  currentRef.current = { search, from, to, type, uncategorized, accountIds, categoryIds, tagIds };
 
   /** Navigate with the current filters plus `overrides`; always returns to page 1. */
   const apply = (overrides: Partial<FilterState> = {}) => {
-    const s = { ...current, ...overrides };
+    const s = { ...currentRef.current, ...overrides };
+    lastPushedSearch.current = s.search;
     const params = new URLSearchParams();
     if (s.search) params.set('search', s.search);
     if (s.from) params.set('from', s.from);

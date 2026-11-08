@@ -56,7 +56,7 @@ export default async function TagsPage() {
 
       {allTags.length === 0 ? (
         <div className="card">
-          <p className="text-muted">No tags yet. Use "+ New tag" to add one.</p>
+          <p className="text-muted">No tags yet. Add one with the New tag button.</p>
         </div>
       ) : (
         <SetupTable columns={COLUMNS}>

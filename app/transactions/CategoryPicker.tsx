@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { updateTransactionCategory } from '@/lib/actions/transactions';
+import CategoryDot from '@/app/components/CategoryDot';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 
@@ -96,7 +97,7 @@ function CategoryEditor({
       >
         {current ? (
           <>
-            {current.color && <span className="color-dot" style={{ backgroundColor: current.color }} />}
+            <CategoryDot color={current.color} />
             {current.name}
           </>
         ) : 'Uncategorized'}

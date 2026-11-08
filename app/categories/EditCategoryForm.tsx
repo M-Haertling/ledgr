@@ -6,6 +6,7 @@ import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { formatMoney } from '@/lib/utils/amount';
 import type { CategoryUsage } from '@/lib/utils/categoryUsage';
+import CategoryDot from '@/app/components/CategoryDot';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null };
 type ParentOption = { id: number; name: string; isGroup?: boolean };
@@ -102,7 +103,7 @@ export default function EditCategoryForm({
               <span className="setup-group-caret">{collapsible.collapsed ? '▸' : '▾'}</span>
             </button>
           )}
-          <span className="rules-dot" style={{ background: category.color || '#94a3b8' }} />
+          <CategoryDot color={category.color} />
           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{category.name}</span>
           {collapsible && <span className="setup-group-count">{collapsible.childCount}</span>}
         </div>

@@ -53,6 +53,15 @@ export function formatMoney(amount: number | string, options: FormatMoneyOptions
   return `${sign}$${text}`;
 }
 
+/**
+ * A transfer moves money between your own accounts, so it is neither income nor
+ * spending: show the unsigned amount (`$4,703.73`) in neutral text, never `+`/`−`.
+ */
+export function formatTransferAmount(amount: number | string): string {
+  const n = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return formatMoney(Number.isFinite(n) ? Math.abs(n) : 0);
+}
+
 /** CSS class for a transaction's direction color: red = money out, green = money in. */
 export function moneyClass(isCredit: boolean): string {
   return isCredit ? 'money-in' : 'money-out';
