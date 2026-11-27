@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import {
   findTransferCandidates,
   linkTransferPair,
@@ -25,7 +25,8 @@ export default function TypePicker({
 }) {
   const [type, setType] = useState(currentType);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Reverting unlinks the pair, so it takes a second click to confirm.
+  const [armed, setArmed] = useState(false);
   const [candidates, setCandidates] = useState<TransferCandidate[]>([]);
   const [isPending, startTransition] = useTransition();
 
@@ -82,46 +83,38 @@ export default function TypePicker({
     setDialogOpen(false);
   };
 
-  const selectRef = useRef<HTMLSelectElement>(null);
   useEffect(() => {
-    if (!editing) return;
-    selectRef.current?.focus();
-    try { selectRef.current?.showPicker?.(); } catch { /* needs a user gesture in some browsers */ }
-  }, [editing]);
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+
+  const isTransfer = type === 'transfer';
+
+  const handleClick = () => {
+    if (!isTransfer) { handleChange('transfer'); return; }
+    if (!armed) { setArmed(true); return; }
+    setArmed(false);
+    handleChange(naturalType);
+  };
 
   return (
     <>
-      {/* The button keeps holding the cell's size while the select is overlaid on it,
-          so opening the dropdown doesn't widen the column. */}
-      <span className={`inline-swap${editing ? ' is-editing' : ''}`}>
-        <button
-          type="button"
-          className={`inline-edit${type === 'transfer' ? ' chip-transfer' : ' inline-edit-quiet'}`}
-          onClick={() => setEditing(true)}
-          onFocus={() => setEditing(true)}
-          disabled={isPending}
-          title={type === 'transfer' ? 'Transfer — click to change' : 'Mark as transfer'}
-          tabIndex={editing ? -1 : undefined}
-          aria-hidden={editing || undefined}
-        >
-          {type === 'transfer' ? 'Transfer' : 'Regular'}
-        </button>
-        {editing && (
-          <select
-            ref={selectRef}
-            className="form-select form-select-inline"
-            value={type}
-            disabled={isPending}
-            onBlur={() => setEditing(false)}
-            onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-            onChange={(e) => { setEditing(false); handleChange(e.target.value); }}
-          >
-            {/* Direction is shown by the amount's sign and color; this only converts to/from Transfer. */}
-            <option value={naturalType}>Regular</option>
-            <option value="transfer">Transfer</option>
-          </select>
-        )}
-      </span>
+      {/* A two-state toggle: the label shows the current type, and hover/focus swaps it
+          for the action. Both labels share one grid cell so the width never changes. */}
+      <button
+        type="button"
+        className={`inline-edit type-toggle${isTransfer ? ' chip-transfer' : ' inline-edit-quiet'}${armed ? ' is-armed' : ''}`}
+        onClick={handleClick}
+        onBlur={() => setArmed(false)}
+        disabled={isPending}
+        title={isTransfer ? 'Convert back to a regular transaction (unlinks its pair)' : 'Mark as transfer'}
+      >
+        <span className="type-toggle-current">{isTransfer ? 'Transfer' : 'Regular'}</span>
+        <span className="type-toggle-action" aria-hidden="true">
+          {armed ? 'Confirm?' : isTransfer ? 'Make regular' : 'Make transfer'}
+        </span>
+      </button>
 
       <Modal
         open={dialogOpen}

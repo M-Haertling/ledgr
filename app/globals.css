@@ -1399,6 +1399,15 @@ textarea.form-input { resize: vertical; }
 .inline-swap { position: relative; display: inline-flex; max-width: 100%; vertical-align: middle; }
 .inline-swap.is-editing > .inline-edit { visibility: hidden; }
 .inline-swap > .form-select-inline { position: absolute; top: 50%; left: 0; transform: translateY(-50%); width: 100%; min-width: 0; }
+/* Transactions Type cell: two-state toggle. Both labels stack in one grid cell so
+   swapping to the action label on hover/focus never changes the column width. */
+.type-toggle { display: inline-grid; }
+.type-toggle > span { grid-area: 1 / 1; text-align: center; }
+.type-toggle .type-toggle-action { visibility: hidden; }
+.type-toggle:is(:hover, :focus-visible, .is-armed):not(:disabled) .type-toggle-current { visibility: hidden; }
+.type-toggle:is(:hover, :focus-visible, .is-armed):not(:disabled) .type-toggle-action { visibility: visible; }
+.type-toggle:is(:hover, :focus-visible):not(:disabled) { color: var(--primary); }
+.type-toggle.is-armed { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); }
 /* Non-editable placeholder in a click-to-edit cell (transfer / split) */
 .inline-static { color: var(--text-muted); font-size: 0.8rem; font-style: italic; }
 
