@@ -16,14 +16,17 @@ export type SetupColumn = {
  */
 export default function SetupTable({
   columns,
+  minWidth,
   children,
 }: {
   columns: SetupColumn[];
+  /** Wider tables (e.g. Automation) scroll horizontally below this width; defaults to the CSS 560px. */
+  minWidth?: number;
   children: React.ReactNode;
 }) {
   return (
     <div className="table-container setup-table-wrap">
-      <table className="table setup-table">
+      <table className="table setup-table" style={minWidth ? { minWidth } : undefined}>
         <colgroup>
           {columns.map((c, i) => (
             <col key={i} style={c.width ? { width: c.width } : undefined} />
@@ -34,8 +37,8 @@ export default function SetupTable({
             {columns.map((c, i) => (
               <th
                 key={i}
-                className={c.onSort ? 'sortable' : undefined}
-                style={c.align ? { textAlign: c.align } : undefined}
+                className={[c.onSort && 'sortable', c.align === 'right' && 'num'].filter(Boolean).join(' ') || undefined}
+                style={c.align && c.align !== 'right' ? { textAlign: c.align } : undefined}
               >
                 {c.srOnly ? (
                   <span className="sr-only">{c.label}</span>

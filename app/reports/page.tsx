@@ -1,7 +1,8 @@
 export const dynamic = 'force-dynamic';
 
 import PageHeader from '@/app/components/PageHeader';
-import CategoryDot, { NEUTRAL_CATEGORY_COLOR } from '@/app/components/CategoryDot';
+import { NEUTRAL_CATEGORY_COLOR } from '@/app/components/CategoryDot';
+import BreakdownRow from './BreakdownRow';
 import { db } from '@/lib/db';
 import { transactions, categories, accounts } from '@/lib/db/schema';
 import { and, asc, eq, sql } from 'drizzle-orm';
@@ -175,7 +176,7 @@ export default async function ReportsPage({
   }
   const groupTxUrl = (r: GroupSpendingRow) => buildTxUrl({ categoryIds: '', ...drillFor(r.key, r.categoryId) });
 
-  const groupLabel = groupBy === 'parent' ? 'Group' : 'Category';
+  const groupLabel = groupBy === 'parent' ? 'group' : 'category';
   const accountTotal = accountSpending.reduce((s, a) => s + parseFloat(a.total), 0);
 
   return (
@@ -183,13 +184,13 @@ export default async function ReportsPage({
       <PageHeader title="Reports" subtitle="Spending and income over time, by category or group." />
 
       <div className="card mb-4">
-        <div className="flex gap-2 mb-4" style={{ flexWrap: 'wrap', alignItems: 'center' }}>
-          <span className="form-label" style={{ marginBottom: 0 }}>Period:</span>
+        <div className="flex gap-2 mb-4 flex-wrap items-center">
+          <span className="form-label mb-0">Period:</span>
           <div className="btn-group">
-            <Link href={presetHref('month')} className={`btn btn-sm ${preset === 'month' ? 'active' : ''}`}>Current Month</Link>
-            <Link href={presetHref('prevmonth')} className={`btn btn-sm ${preset === 'prevmonth' ? 'active' : ''}`}>Previous Month</Link>
-            <Link href={presetHref('ytd')} className={`btn btn-sm ${preset === 'ytd' ? 'active' : ''}`}>Year to Date</Link>
-            <Link href={presetHref('1year')} className={`btn btn-sm ${preset === '1year' ? 'active' : ''}`}>1 Year</Link>
+            <Link href={presetHref('month')} className={`btn btn-sm ${preset === 'month' ? 'active' : ''}`}>Current month</Link>
+            <Link href={presetHref('prevmonth')} className={`btn btn-sm ${preset === 'prevmonth' ? 'active' : ''}`}>Previous month</Link>
+            <Link href={presetHref('ytd')} className={`btn btn-sm ${preset === 'ytd' ? 'active' : ''}`}>Year to date</Link>
+            <Link href={presetHref('1year')} className={`btn btn-sm ${preset === '1year' ? 'active' : ''}`}>1 year</Link>
             <Link href={presetHref('custom')} className={`btn btn-sm ${preset === 'custom' ? 'active' : ''}`}>Custom</Link>
           </div>
         </div>
@@ -236,12 +237,12 @@ export default async function ReportsPage({
       </div>
 
       <div className="card mb-4">
-        <h2 className="card-title">Spending vs Income by Month</h2>
+        <h2 className="card-title">Spending vs income by month</h2>
         <SpendingIncomeChart data={chartData} accountIds={txAccountIds} categoryIds={txCategoryIds} tagIds={txTagIds} />
       </div>
 
       <div className="card mb-4">
-        <h2 className="card-title">Spending by {groupLabel} Over Time</h2>
+        <h2 className="card-title">Spending by {groupLabel} over time</h2>
         <SpendingByCategoryChart data={lineData} categories={chartSeries} accountIds={txAccountIds} tagIds={txTagIds} />
       </div>
 
@@ -256,19 +257,15 @@ export default async function ReportsPage({
               const share = totalSpending > 0 ? (r.total / totalSpending) * 100 : 0;
               const color = rowColor(r);
               return (
-                <a key={r.key} className="breakdown-row" href={groupTxUrl(r)} target="_blank" rel="noopener noreferrer">
-                  <div className="flex justify-between items-center mb-1">
-                    <div className="flex items-center gap-2">
-                      <CategoryDot color={color} />
-                      <span style={{ fontWeight: 500 }}>{r.name}</span>
-                    </div>
-                    <span>
-                      <span className="text-muted" style={{ fontSize: '0.8rem', marginRight: '0.75rem' }}>{share.toFixed(0)}%</span>
-                      <span style={{ fontWeight: 600 }}>{formatMoney(r.total)}</span>
-                    </span>
-                  </div>
-                  <div className="breakdown-bar"><div style={{ width: `${share}%`, backgroundColor: color }} /></div>
-                </a>
+                <BreakdownRow
+                  key={r.key}
+                  href={groupTxUrl(r)}
+                  name={r.name}
+                  dotColor={color}
+                  share={share}
+                  barColor={color}
+                  value={formatMoney(r.total)}
+                />
               );
             })}
           </div>
@@ -284,22 +281,21 @@ export default async function ReportsPage({
           </div>
           <div className="breakdown-list">
             {creditRows.map((r) => (
-              <a key={r.key} className="breakdown-row" href={groupTxUrl(r)} target="_blank" rel="noopener noreferrer">
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <CategoryDot color={rowColor(r)} />
-                    <span style={{ fontWeight: 500 }}>{r.name}</span>
-                  </div>
-                  <span className="money-in" style={{ fontWeight: 600 }}>{formatMoney(-r.total, { signed: true })}</span>
-                </div>
-              </a>
+              <BreakdownRow
+                key={r.key}
+                href={groupTxUrl(r)}
+                name={r.name}
+                dotColor={rowColor(r)}
+                value={formatMoney(-r.total, { signed: true })}
+                valueClassName="money-in"
+              />
             ))}
           </div>
         </div>
       )}
 
       <div className="card">
-        <h2 className="card-title">Spending by Account</h2>
+        <h2 className="card-title">Spending by account</h2>
         <div className="list-item-subtitle">Debits per account (refunds and income not netted).</div>
         <div className="breakdown-list mt-4">
           {accountSpending.length === 0 ? (
@@ -309,14 +305,13 @@ export default async function ReportsPage({
               const total = parseFloat(acc.total);
               const share = accountTotal > 0 ? (total / accountTotal) * 100 : 0;
               return (
-                <a key={acc.accountId} className="breakdown-row"
-                  href={buildTxUrl({ accountIds: String(acc.accountId), type: 'debit' })} target="_blank" rel="noopener noreferrer">
-                  <div className="flex justify-between items-center mb-1">
-                    <span style={{ fontWeight: 500 }}>{acc.accountName}</span>
-                    <span style={{ fontWeight: 600 }}>{formatMoney(total)}</span>
-                  </div>
-                  <div className="breakdown-bar"><div style={{ width: `${share}%`, backgroundColor: 'var(--primary)' }} /></div>
-                </a>
+                <BreakdownRow
+                  key={acc.accountId}
+                  href={buildTxUrl({ accountIds: String(acc.accountId), type: 'debit' })}
+                  name={acc.accountName}
+                  share={share}
+                  value={formatMoney(total)}
+                />
               );
             })
           )}

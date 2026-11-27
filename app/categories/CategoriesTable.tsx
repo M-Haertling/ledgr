@@ -74,7 +74,7 @@ export default function CategoriesTable({
         {orphans.length > 0 && parents.length > 0 && (
           <tr className="setup-group-row">
             <td colSpan={COLUMNS.length}>
-              <span className="setup-group-toggle is-muted" style={{ cursor: 'default' }}>
+              <span className="setup-group-toggle is-muted is-static">
                 Ungrouped <span className="setup-group-count">{orphans.length}</span>
               </span>
             </td>

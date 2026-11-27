@@ -17,7 +17,7 @@ vi.mock('drizzle-orm', () => ({
   ne: vi.fn(() => ({})),
 }));
 
-import { mergeActivityTransactions, syncActivityStatus } from '@/lib/api/activities';
+import { activityDateRange, mergeActivityTransactions, syncActivityStatus } from '@/lib/api/activities';
 import { db } from '@/lib/db';
 
 import type { MockDb } from '../../helpers/mockDb';
@@ -145,5 +145,31 @@ describe('syncActivityStatus', () => {
     await syncActivityStatus(7);
 
     expect(mockDb.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('activityDateRange', () => {
+  const u = (newStatus: string | null, date: string) => ({ newStatus, date: new Date(date) });
+
+  it('returns null dates when no update starts or finishes the activity', () => {
+    expect(activityDateRange([])).toEqual({ startDate: null, endDate: null });
+    expect(activityDateRange([u('Planning', '2026-01-01'), u(null, '2026-01-02')]))
+      .toEqual({ startDate: null, endDate: null });
+  });
+
+  it('takes the earliest Started and earliest Finished update, regardless of order', () => {
+    const { startDate, endDate } = activityDateRange([
+      u('Started', '2026-03-10'),
+      u('Finished', '2026-04-20'),
+      u('Started', '2026-03-01'),
+      u('Finished', '2026-04-05'),
+    ]);
+    expect(startDate?.toISOString()).toBe('2026-03-01T00:00:00.000Z');
+    expect(endDate?.toISOString()).toBe('2026-04-05T00:00:00.000Z');
+  });
+
+  it('accepts ISO date strings', () => {
+    expect(activityDateRange([{ newStatus: 'Started', date: '2026-02-02T00:00:00.000Z' }]).startDate?.toISOString())
+      .toBe('2026-02-02T00:00:00.000Z');
   });
 });

@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import MultiSelect from './MultiSelect';
+import MultiSelect from '@/app/components/MultiSelect';
 
 type CategoryOption = { id: number; name: string; color?: string | null; isParent?: boolean; indent?: boolean };
 
@@ -188,7 +188,7 @@ export default function FiltersClient({
         </div>
       </div>
 
-      <div className="flex gap-2 mt-2 items-center" style={{ flexWrap: 'wrap' }}>
+      <div className="flex gap-2 mt-2 items-center flex-wrap">
         <button
           type="button"
           className={`filter-chip${uncategorized ? ' active' : ''}`}
@@ -199,26 +199,20 @@ export default function FiltersClient({
           Uncategorized only
         </button>
         <MultiSelect
-          paramName="accountIds"
           label="Accounts"
           options={accounts.map(a => ({ id: a.id, name: a.name }))}
-          selected={accountIds}
           value={accountIds}
           onChange={(ids) => { setAccountIds(ids); apply({ accountIds: ids }); }}
         />
         <MultiSelect
-          paramName="categoryIds"
           label="Categories"
           options={categoryOptions}
-          selected={categoryIds}
           value={categoryIds}
           onChange={(ids) => { setCategoryIds(ids); apply({ categoryIds: ids }); }}
         />
         <MultiSelect
-          paramName="tagIds"
           label="Tags"
           options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
-          selected={tagIds}
           value={tagIds}
           onChange={(ids) => { setTagIds(ids); apply({ tagIds: ids }); }}
         />

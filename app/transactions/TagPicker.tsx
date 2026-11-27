@@ -85,9 +85,8 @@ export default function TagPicker({
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className={`tx-icon-btn${hasTags ? ' is-on' : ''}`}
         onClick={() => setDialogOpen(true)}
-        style={{ color: hasTags ? 'var(--warning)' : 'var(--text-muted)', opacity: hasTags ? 1 : 0.5 }}
         title={
           hasTags
             ? `Tags: ${[
@@ -111,129 +110,79 @@ export default function TagPicker({
           </button>
         }
       >
-          {/* Applied tags */}
-          <div style={{ marginBottom: '1rem' }}>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Applied</p>
-            {tags.length === 0 ? (
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>No tags applied.</p>
-            ) : (
-              <div className="flex gap-1 flex-wrap">
-                {tags.map(ct => (
-                  <span
-                    key={ct.tagId}
-                    className="badge flex items-center gap-1"
-                    style={{ backgroundColor: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }}
+        <div className="dialog-section">
+          <p className="section-label">Applied</p>
+          {tags.length === 0 ? (
+            <p className="form-hint">No tags applied.</p>
+          ) : (
+            <div className="chip-row">
+              {tags.map(ct => (
+                <span key={ct.tagId} className="tag-badge">
+                  #{ct.tag.name}
+                  <button
+                    type="button"
+                    className="tag-badge-remove"
+                    onClick={() => handleDetach(ct.tagId)}
+                    disabled={pending}
+                    aria-label={`Remove #${ct.tag.name}`}
                   >
-                    #{ct.tag.name}
-                    <button
-                      onClick={() => handleDetach(ct.tagId)}
-                      disabled={pending}
-                      style={{ border: 'none', background: 'none', color: 'white', cursor: 'pointer', padding: '0 2px', fontSize: '10px' }}
-                    >
-                      ✕
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {inheritedOnly.length > 0 && (
-            <div style={{ marginBottom: '1rem' }}>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                Inherited from split parent
-              </p>
-              <div className="flex gap-1 flex-wrap">
-                {inheritedOnly.map(it => (
-                  <span
-                    key={`inherited-${it.tagId}`}
-                    className="badge"
-                    title="Applied to the parent transaction — edit it there"
-                    style={{ borderStyle: 'dashed', color: 'var(--text-muted)' }}
-                  >
-                    #{it.tag.name}
-                  </span>
-                ))}
-              </div>
+                    ×
+                  </button>
+                </span>
+              ))}
             </div>
           )}
+        </div>
 
-          {/* Search + add/create */}
-          <div style={{ marginBottom: '1rem' }}>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Add tag</p>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  if (availableTags.length === 1) handleAttach(availableTags[0]);
-                  else if (availableTags.length === 0 && search.trim() && !exactMatch) handleCreate();
-                }
-              }}
-              placeholder="Search or create tag..."
-              disabled={pending}
-              className="form-input"
-              style={{ marginBottom: '0.5rem' }}
-            />
-            {(availableTags.length > 0 || (search.trim() && !exactMatch)) && (
-              <div
-                style={{
-                  border: '1px solid var(--border)',
-                  borderRadius: '4px',
-                  overflow: 'hidden',
-                  maxHeight: '180px',
-                  overflowY: 'auto',
-                }}
-              >
-                {availableTags.map(tag => (
-                  <button
-                    key={tag.id}
-                    onClick={() => handleAttach(tag)}
-                    disabled={pending}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '0.375rem 0.625rem',
-                      border: 'none',
-                      borderBottom: '1px solid var(--border)',
-                      background: 'none',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      color: 'inherit',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-muted)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-                  >
-                    #{tag.name}
-                  </button>
-                ))}
-                {search.trim() && !exactMatch && (
-                  <button
-                    onClick={handleCreate}
-                    disabled={pending}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      textAlign: 'left',
-                      padding: '0.375rem 0.625rem',
-                      border: 'none',
-                      background: 'none',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      color: 'var(--primary)',
-                      fontStyle: 'italic',
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--surface-muted)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-                  >
-                    + Create &ldquo;{search.trim()}&rdquo;
-                  </button>
-                )}
-              </div>
-            )}
+        {inheritedOnly.length > 0 && (
+          <div className="dialog-section">
+            <p className="section-label">Inherited from split parent</p>
+            <div className="chip-row">
+              {inheritedOnly.map(it => (
+                <span
+                  key={`inherited-${it.tagId}`}
+                  className="tag-badge is-inherited"
+                  title="Applied to the parent transaction — edit it there"
+                >
+                  #{it.tag.name}
+                </span>
+              ))}
+            </div>
           </div>
+        )}
+
+        <div className="dialog-section">
+          <label className="section-label" htmlFor={`tag-search-${transactionId}`}>Add tag</label>
+          <input
+            id={`tag-search-${transactionId}`}
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                if (availableTags.length === 1) handleAttach(availableTags[0]);
+                else if (availableTags.length === 0 && search.trim() && !exactMatch) handleCreate();
+              }
+            }}
+            placeholder="Search or create tag…"
+            disabled={pending}
+            className="form-input mb-2"
+          />
+          {(availableTags.length > 0 || (search.trim() && !exactMatch)) && (
+            <div className="option-list">
+              {availableTags.map(tag => (
+                <button key={tag.id} type="button" className="option-list-item" onClick={() => handleAttach(tag)} disabled={pending}>
+                  #{tag.name}
+                </button>
+              ))}
+              {search.trim() && !exactMatch && (
+                <button type="button" className="option-list-item is-create" onClick={handleCreate} disabled={pending}>
+                  + Create &ldquo;{search.trim()}&rdquo;
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </Modal>
     </>
   );

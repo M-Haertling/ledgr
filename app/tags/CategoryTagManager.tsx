@@ -1,6 +1,7 @@
 'use client';
 
 import { readableTextColor } from '@/lib/utils/color';
+import CategoryDot from '@/app/components/CategoryDot';
 import { useEffect, useRef, useState } from 'react';
 import { attachTagToCategory, detachTagFromCategory } from '@/lib/actions/tags';
 
@@ -103,7 +104,7 @@ export default function CategoryTagManager({
                   className="overflow-menu-item"
                   onClick={() => { setMenuOpen(false); handleAttach(c.id); }}
                 >
-                  <span className="rules-dot" style={{ display: 'inline-block', marginRight: '0.5rem', background: c.color || '#94a3b8' }} />
+                  <CategoryDot color={c.color} />
                   {c.name}
                 </button>
               ))}

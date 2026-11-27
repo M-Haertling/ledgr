@@ -24,7 +24,7 @@ export default function BudgetBar({ spent, budget }: { spent: number; budget: nu
       </div>
       <div className="budget-text">
         {formatMoney(spent)} of {formatMoney(budget)} —{' '}
-        <span style={{ color: over ? 'var(--status-over)' : 'var(--status-ok)', fontWeight: 600 }}>
+        <span className={over ? 'status-over' : 'status-ok'}>
           {over ? `${formatMoney(spent - budget)} over` : `${formatMoney(budget - spent)} left`}
         </span>
       </div>

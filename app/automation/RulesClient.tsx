@@ -9,6 +9,9 @@ import { applyRulesToAll, applyRulesToUncategorized, deleteRule, runRule } from 
 import CategorySelectOptions from './CategorySelectOptions';
 import RuleDialog, { EMPTY_RULE, type CategoryOption, type NamedOption, type RuleDraft } from './RuleDialog';
 import CategoryDot from '@/app/components/CategoryDot';
+import PageHeader from '@/app/components/PageHeader';
+import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
+import { pluralize } from '@/lib/utils/text';
 
 export type RuleRow = {
   id: number;
@@ -33,7 +36,16 @@ type Props = {
 };
 
 const NO_GROUP = '__none__';
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`;
+
+const COLUMNS: SetupColumn[] = [
+  { label: 'Pattern' },
+  { label: 'Category', width: '20%' },
+  { label: 'Account', width: '11rem' },
+  { label: 'Priority', width: '5.5rem', align: 'right' },
+  { label: 'Tags', width: '12%' },
+  { label: 'Matches', width: '6rem', align: 'right' },
+  { label: 'Actions', width: '8rem', srOnly: true },
+];
 
 export default function RulesClient(props: Props) {
   return (
@@ -88,7 +100,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
     setBusyRuleId(rule.id);
     try {
       const n = await runRule(rule.id);
-      toast(n > 0 ? `“${rule.pattern}”: categorized ${plural(n, 'transaction')}` : `“${rule.pattern}”: nothing to change`);
+      toast(n > 0 ? `“${rule.pattern}”: categorized ${pluralize(n, 'transaction')}` : `“${rule.pattern}”: nothing to change`);
       router.refresh();
     } catch {
       toast(`Couldn't run “${rule.pattern}”`, 'error');
@@ -114,7 +126,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
     startApplying(async () => {
       try {
         const n = scope === 'all' ? await applyRulesToAll() : await applyRulesToUncategorized();
-        toast(n > 0 ? `Categorized ${plural(n, 'transaction')}` : 'Rules applied: nothing to change');
+        toast(n > 0 ? `Categorized ${pluralize(n, 'transaction')}` : 'Rules applied: nothing to change');
         router.refresh();
       } catch {
         toast('Applying rules failed', 'error');
@@ -134,41 +146,40 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
 
   return (
     <div>
-      <div className="rules-header">
-        <div>
-          <h1>Automation Rules</h1>
-          <p className="rules-subtitle">
-            Rules categorize transactions by description. <code>*</code> is a wildcard; higher priority wins.
-          </p>
-        </div>
-        <div className="rules-header-actions">
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => handleApply('uncategorized')}
-            disabled={isApplying}
-            title="Categorize transactions that don't have a category yet"
-          >
-            Apply to uncategorized
-          </button>
-          <ConfirmDeleteButton
-            className="btn btn-secondary"
-            onClick={() => handleApply('all')}
-            disabled={isApplying}
-            label="Apply to all"
-            confirmLabel="Overwrite categories?"
-            title="Re-run every rule over all transactions, replacing existing categories"
-          />
-          <button type="button" className="btn btn-primary" onClick={() => openDialog(EMPTY_RULE)}>
-            + New rule
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Automation rules"
+        count={rules.length}
+        subtitle={<>Rules categorize transactions by description. <code>*</code> is a wildcard; higher priority wins.</>}
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => handleApply('uncategorized')}
+              disabled={isApplying}
+              title="Categorize transactions that don't have a category yet"
+            >
+              Apply to uncategorized
+            </button>
+            <ConfirmDeleteButton
+              className="btn btn-secondary"
+              onClick={() => handleApply('all')}
+              disabled={isApplying}
+              label="Apply to all"
+              confirmLabel="Overwrite categories?"
+              title="Re-run every rule over all transactions, replacing existing categories"
+            />
+            <button type="button" className="btn btn-primary" onClick={() => openDialog(EMPTY_RULE)}>
+              + New rule
+            </button>
+          </>
+        }
+      />
 
-      <div className="rules-toolbar">
+      <div className="filter-bar">
         <input
           type="search"
-          className="form-input rules-search"
+          className="form-input filter-search"
           placeholder="Search patterns…"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -195,44 +206,23 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
       </div>
 
       {rules.length === 0 ? (
-        <div className="card rules-empty">
+        <div className="card empty-state">
           <p>No rules yet. Rules categorize new uploads automatically.</p>
           <button type="button" className="btn btn-primary" onClick={() => openDialog(EMPTY_RULE)}>
             Create your first rule
           </button>
         </div>
       ) : groups.length === 0 ? (
-        <div className="card rules-empty"><p>No rules match your filters.</p></div>
+        <div className="card empty-state"><p>No rules match your filters.</p></div>
       ) : (
-        <div className="table-container setup-table-wrap">
-          <table className="table setup-table" style={{ minWidth: 900 }}>
-            <colgroup>
-              <col />
-              <col style={{ width: '20%' }} />
-              <col style={{ width: '11rem' }} />
-              <col style={{ width: '5.5rem' }} />
-              <col style={{ width: '12%' }} />
-              <col style={{ width: '6rem' }} />
-              <col style={{ width: '8rem' }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>Pattern</th>
-                <th>Category</th>
-                <th>Account</th>
-                <th style={{ textAlign: 'right' }}>Priority</th>
-                <th>Tags</th>
-                <th style={{ textAlign: 'right' }}>Matches</th>
-                <th><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
+        <SetupTable columns={COLUMNS} minWidth={900}>
             {groups.map(([groupKey, groupRules]) => {
               const isCollapsed = collapsed.has(groupKey);
               return (
                 <tbody key={groupKey || NO_GROUP}>
                   {(groups.length > 1 || groupKey) && (
                     <tr className="setup-group-row">
-                      <td colSpan={7}>
+                      <td colSpan={COLUMNS.length}>
                         <button
                           type="button"
                           className={`setup-group-toggle${groupKey ? '' : ' is-muted'}`}
@@ -275,7 +265,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                             ? <span className="rules-ellipsis" title={`Only for ${r.account.name}`}>{r.account.name}</span>
                             : <span className="text-muted">All accounts</span>}
                         </td>
-                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td className="num">
                           {r.priority === 0 ? <span className="text-muted">0</span> : r.priority}
                         </td>
                         <td>
@@ -283,7 +273,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                             ? <span className="text-muted">—</span>
                             : <span className="rules-tags">{r.tags.map(t => <span key={t.id} className="rules-meta rules-meta-tag">#{t.name}</span>)}</span>}
                         </td>
-                        <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                        <td className="num">
                           {r.matchCount === 0
                             ? <span className="text-muted" title="No transactions match this rule">0</span>
                             : r.matchCount.toLocaleString()}
@@ -324,8 +314,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                 </tbody>
               );
             })}
-          </table>
-        </div>
+        </SetupTable>
       )}
 
       {dialog && (
@@ -342,7 +331,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
             setDialog(null);
             const verb = draft.id ? 'Saved' : 'Created';
             toast(ran
-              ? `${verb} “${draft.pattern.trim()}” and categorized ${plural(result.affected ?? 0, 'transaction')}`
+              ? `${verb} “${draft.pattern.trim()}” and categorized ${pluralize(result.affected ?? 0, 'transaction')}`
               : `${verb} rule “${draft.pattern.trim()}”`);
             router.refresh();
           }}

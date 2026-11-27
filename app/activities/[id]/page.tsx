@@ -10,19 +10,14 @@ import AddUpdateForm from './AddUpdateForm';
 import UpdateCard from './UpdateCard';
 import { removeTransactionFromActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import { mergeActivityTransactions } from '@/lib/api/activities';
+import { activityDateRange, mergeActivityTransactions } from '@/lib/api/activities';
 import { formatMoney } from '@/lib/utils/amount';
 import TxAmount from '@/app/components/TxAmount';
 import Icon from '@/app/components/Icon';
 import BudgetBar from '@/app/components/BudgetBar';
+import StatusBadge from '@/app/components/StatusBadge';
 import { formatLongDate, formatRowDate } from '@/lib/utils/date';
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: '#94a3b8',
-  Planning: '#3b82f6',
-  Started: '#f59e0b',
-  Finished: '#22c55e',
-};
+import { pluralize } from '@/lib/utils/text';
 
 export default async function ActivityDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -63,12 +58,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
     updates.flatMap((u) => u.updateTransactions.map((ut) => ut.transaction)),
     directLinks.map((dl) => dl.transaction),
   );
-
-  // Derive start/end dates from status-change updates (earliest per status)
-  const startedDates = updates.filter(u => u.newStatus === 'Started').map(u => new Date(u.date));
-  const finishedDates = updates.filter(u => u.newStatus === 'Finished').map(u => new Date(u.date));
-  const startDate = startedDates.length > 0 ? new Date(Math.min(...startedDates.map(d => d.getTime()))) : null;
-  const endDate = finishedDates.length > 0 ? new Date(Math.min(...finishedDates.map(d => d.getTime()))) : null;
+  const { startDate, endDate } = activityDateRange(updates);
 
   return (
     <div>
@@ -77,16 +67,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
         title={
           <span className="activity-title">
             {activity.name}
-            <span
-              className="badge"
-              style={{
-                backgroundColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '22',
-                color: STATUS_COLORS[activity.status] ?? '#94a3b8',
-                borderColor: (STATUS_COLORS[activity.status] ?? '#94a3b8') + '44',
-              }}
-            >
-              {activity.status}
-            </span>
+            <StatusBadge status={activity.status} />
             {activity.type && <span className="badge">{activity.type}</span>}
           </span>
         }
@@ -94,25 +75,20 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
       />
 
       {/* Budget and dates; Edit sits in the card's corner and expands in place */}
-      <div className="card mb-4" style={{ position: 'relative' }}>
-        <div className="flex gap-4" style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginBottom: '0.75rem', flexWrap: 'wrap', paddingRight: '4rem' }}>
-          <span>{updates.length} update{updates.length !== 1 ? 's' : ''}</span>
-          {startDate && (
-            <span>Started: <span style={{ color: 'var(--text)' }}>{formatLongDate(startDate)}</span></span>
-          )}
-          {endDate && (
-            <span>Finished: <span style={{ color: 'var(--text)' }}>{formatLongDate(endDate)}</span></span>
-          )}
+      <div className="card card-has-corner mb-4">
+        <div className="activity-meta">
+          <span>{pluralize(updates.length, 'update')}</span>
+          {startDate && <span>Started: <strong>{formatLongDate(startDate)}</strong></span>}
+          {endDate && <span>Finished: <strong>{formatLongDate(endDate)}</strong></span>}
         </div>
-        <div style={{ maxWidth: '26rem' }}>
+        <div className="activity-budget">
           <BudgetBar spent={totalCost} budget={activity.budget ? parseFloat(activity.budget) : null} />
         </div>
         <EditActivityForm activity={activity} />
       </div>
 
-      {/* Updates Feed */}
-      <h2 style={{ fontSize: '1.1rem', fontWeight: 600, marginBottom: '0.75rem' }}>
-        Updates {updates.length > 0 && <span className="text-muted" style={{ fontSize: '0.875rem', fontWeight: 400 }}>({updates.length})</span>}
+      <h2 className="section-title">
+        Updates {updates.length > 0 && <span className="section-title-count">({updates.length})</span>}
       </h2>
 
       {/* Add update: top of the timeline */}
@@ -121,83 +97,69 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
       </div>
 
       {updates.length === 0 ? (
-        <div className="card">
+        <div className="card mb-4">
           <p className="text-muted">No updates yet. Add one above.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginBottom: '2rem' }}>
+        <div className="update-feed">
           {updates.map((update) => (
-            <UpdateCard
-              key={update.id}
-              update={update}
-              activityId={activityId}
-            />
+            <UpdateCard key={update.id} update={update} activityId={activityId} />
           ))}
         </div>
       )}
 
-      {/* All Linked Transactions */}
       {uniqueTransactions.length > 0 && (
         <div className="card mb-4">
-          <h2 className="card-title">All Linked Transactions ({uniqueTransactions.length})</h2>
+          <h2 className="card-title">All linked transactions ({uniqueTransactions.length})</h2>
           <div className="table-container">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Description</th>
-                <th>Account</th>
-                <th>Source</th>
-                <th style={{ textAlign: 'right' }}>Amount</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {uniqueTransactions.map(({ transaction, direct }) => (
-                <tr key={transaction.id}>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {formatRowDate(transaction.date)}
-                  </td>
-                  <td>{transaction.description}</td>
-                  <td className="text-muted">{transaction.account.name}</td>
-                  <td>
-                    <span className="badge" style={{ fontSize: '0.7rem' }}>
-                      {direct ? 'Direct' : 'Update'}
-                    </span>
-                  </td>
-                  <td style={{ textAlign: 'right', fontWeight: 500 }}>
-                    <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} />
-                  </td>
-                  <td>
-                    {direct && (
-                      <div className="row-actions">
-                        <ConfirmDeleteButton
-                          action={removeTransactionFromActivity.bind(null, activityId, transaction.id)}
-                          className="icon-btn icon-btn-danger"
-                          label={<Icon name="trash" />}
-                          confirmLabel="Remove?"
-                          title="Remove from activity (click twice)"
-                        />
-                      </div>
-                    )}
-                  </td>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Account</th>
+                  <th>Source</th>
+                  <th className="num">Amount</th>
+                  <th><span className="sr-only">Actions</span></th>
                 </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={4} style={{ fontWeight: 600, paddingTop: '0.75rem' }}>Total</td>
-                <td style={{ textAlign: 'right', fontWeight: 700, paddingTop: '0.75rem' }}>
-                  {formatMoney(totalCost)}
-                </td>
-                <td></td>
-              </tr>
-            </tfoot>
-          </table>
+              </thead>
+              <tbody>
+                {uniqueTransactions.map(({ transaction, direct }) => (
+                  <tr key={transaction.id}>
+                    <td className="nowrap text-muted">{formatRowDate(transaction.date)}</td>
+                    <td>{transaction.description}</td>
+                    <td className="text-muted">{transaction.account.name}</td>
+                    <td><span className="badge">{direct ? 'Direct' : 'Update'}</span></td>
+                    <td className="num">
+                      <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} />
+                    </td>
+                    <td>
+                      {direct && (
+                        <div className="row-actions">
+                          <ConfirmDeleteButton
+                            action={removeTransactionFromActivity.bind(null, activityId, transaction.id)}
+                            className="icon-btn icon-btn-danger"
+                            label={<Icon name="trash" />}
+                            confirmLabel="Remove?"
+                            title="Remove from activity (click twice)"
+                          />
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="table-total-row">
+                  <td colSpan={4}>Total</td>
+                  <td className="num">{formatMoney(totalCost)}</td>
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
       )}
-
     </div>
   );
 }

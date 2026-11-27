@@ -9,7 +9,7 @@ import {
   type TransferCandidate,
 } from '@/lib/actions/transactions';
 import { formatDate } from '@/lib/utils/date';
-import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 
 export default function TypePicker({
@@ -36,10 +36,11 @@ export default function TypePicker({
     return Math.abs(Math.round((new Date(a).setHours(0,0,0,0) - new Date(b).setHours(0,0,0,0)) / msPerDay));
   };
 
+  /** Same-day candidates are the likeliest partner; within 3 days, plausible. */
   const rowHighlight = (candidateDate: Date) => {
     const diff = daysDiff(candidateDate, date);
-    if (diff === 0) return 'rgba(16, 185, 129, 0.12)';
-    if (diff <= 3) return 'rgba(251, 146, 60, 0.15)';
+    if (diff === 0) return 'match-exact';
+    if (diff <= 3) return 'match-near';
     return undefined;
   };
 
@@ -93,8 +94,7 @@ export default function TypePicker({
       {editing ? (
         <select
           ref={selectRef}
-          className="form-select"
-          style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '90px' }}
+          className="form-select form-select-inline"
           value={type}
           disabled={isPending}
           onBlur={() => setEditing(false)}
@@ -135,56 +135,48 @@ export default function TypePicker({
           </>
         }
       >
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: 0, marginBottom: '1rem' }}>
-              Select a matching transaction to link as the other side of this transfer, or convert without linking.
-            </p>
+        <p className="form-hint mb-4">
+          Select a matching transaction to link as the other side of this transfer, or convert without linking.
+        </p>
 
-            {candidates.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', marginBottom: '1rem' }}>
-                No matching transactions found with the same amount and opposite direction.
-              </p>
-            ) : (
-              <div style={{ marginBottom: '1rem' }}>
-                <table className="table" style={{ fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Description</th>
-                      <th>Account</th>
-                      <th style={{ textAlign: 'right' }}>Amount</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {candidates.map((c) => (
-                      <tr key={c.id} style={{ backgroundColor: rowHighlight(c.date) }}>
-                        <td style={{ whiteSpace: 'nowrap' }}>{formatDate(c.date)}</td>
-                        <td style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {c.description}
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span className="badge">{c.account.name}</span>
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          <span className={moneyClass(c.isCredit)}>
-                            {formatMoney(c.amount, { isCredit: c.isCredit })}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <button
-                            className="btn btn-primary btn-sm"
-                            disabled={isPending}
-                            onClick={() => handleLinkCandidate(c.id)}
-                          >
-                            Link
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+        {candidates.length === 0 ? (
+          <p className="pick-empty">No matching transactions found with the same amount and opposite direction.</p>
+        ) : (
+          <div className="table-container">
+            <table className="table table-compact">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Account</th>
+                  <th className="num">Amount</th>
+                  <th><span className="sr-only">Link</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((c) => (
+                  <tr key={c.id} className={rowHighlight(c.date)}>
+                    <td className="nowrap">{formatDate(c.date)}</td>
+                    <td className="cell-ellipsis">{c.description}</td>
+                    <td className="nowrap"><span className="badge">{c.account.name}</span></td>
+                    <td className="num font-semibold">
+                      <TxAmount amount={c.amount} isCredit={c.isCredit} />
+                    </td>
+                    <td className="num">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={isPending}
+                        onClick={() => handleLinkCandidate(c.id)}
+                      >
+                        Link
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Modal>
     </>
   );

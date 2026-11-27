@@ -8,7 +8,7 @@ import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 
 type AmountMode = 'single' | 'split';
 type FailedRow = { rowNumber: number; row: string[]; reason: string };
-type UploadResult = { imported: number; skipped: number; failed: number; failedRows: FailedRow[] };
+type UploadResult = { uploadId?: number; imported: number; skipped: number; failed: number; failedRows: FailedRow[] };
 
 type Account = { id: number; name: string };
 /** A saved column-mapping template; `config` maps column name → CSV index. */
@@ -28,6 +28,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   const [hasHeader, setHasHeader] = useState<boolean>(true);
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Persist form state to localStorage to survive page refresh
   useEffect(() => {
@@ -101,16 +102,16 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     { name: 'date', label: 'Date', required: true },
     { name: 'description', label: 'Description', required: true },
     { name: 'amount', label: 'Amount', required: true },
-    { name: 'isCredit', label: 'Is Credit (Optional)', required: false },
-    { name: 'category', label: 'Category (Optional)', required: false },
+    { name: 'isCredit', label: 'Is credit (optional)', required: false },
+    { name: 'category', label: 'Category (optional)', required: false },
   ];
 
   const splitFields = [
     { name: 'date', label: 'Date', required: true },
     { name: 'description', label: 'Description', required: true },
-    { name: 'credit', label: 'Credit Amount (Optional)', required: false },
-    { name: 'debit', label: 'Debit Amount (Optional)', required: false },
-    { name: 'category', label: 'Category (Optional)', required: false },
+    { name: 'credit', label: 'Credit amount (optional)', required: false },
+    { name: 'debit', label: 'Debit amount (optional)', required: false },
+    { name: 'category', label: 'Category (optional)', required: false },
   ];
 
   const activeFields = amountMode === 'single' ? singleFields : splitFields;
@@ -121,6 +122,10 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     : [];
   const sampleRow = csvData ? (hasHeader ? csvData[1] : csvData[0]) : null;
   const previewDataRows = csvData ? (hasHeader ? csvData.slice(1, 4) : csvData.slice(0, 3)) : [];
+
+  /** A preview cell for one mapped field, or a muted "(unmapped)". */
+  const mappedCell = (row: string[], field: string) =>
+    mapping[field] !== undefined ? row[mapping[field]] : <span className="text-muted">(unmapped)</span>;
 
   const getAmountDisplay = (row: string[]) => {
     if (amountMode === 'split') {
@@ -137,6 +142,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
     setUploading(true);
     setResult(null);
+    setUploadError(null);
     try {
       const response = await fetch('/api/transactions/upload', {
         method: 'POST',
@@ -153,11 +159,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
       if (response.ok) {
         const data = await response.json();
-        setResult({ imported: data.imported, skipped: data.skipped, failed: data.failed, failedRows: data.failedRows ?? [] });
+        setResult({ uploadId: data.uploadId, imported: data.imported, skipped: data.skipped, failed: data.failed, failedRows: data.failedRows ?? [] });
         clearFormState();
         router.refresh(); // refresh the upload history below the form
       } else {
-        alert('Upload failed');
+        setUploadError('Upload failed. Check the file and column mapping, then try again.');
       }
     } finally {
       setUploading(false);
@@ -186,15 +192,14 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
         {accountTemplates.length > 0 && (
           <div className="form-group">
-            <label className="form-label">Load Saved Template (Optional)</label>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start' }}>
+            <label className="form-label">Load saved template (optional)</label>
+            <div className="flex gap-2 items-center">
               <select
                 className="form-select"
                 value={selectedTemplateId}
                 onChange={(e) => chooseTemplate(e.target.value)}
-                style={{ flex: 1 }}
               >
-                <option value="">-- Select Template --</option>
+                <option value="">— Select template —</option>
                 {accountTemplates.map(t => (
                   <option key={t.id} value={t.id}>{t.name}</option>
                 ))}
@@ -202,7 +207,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               {selectedTemplateId && (
                 <ConfirmDeleteButton
                   className="btn btn-danger"
-                  style={{ marginTop: '0.25rem' }}
                   onClick={() => {
                     const template = accountTemplates.find(t => t.id.toString() === selectedTemplateId);
                     if (template) handleDeleteTemplate(template.id);
@@ -214,7 +218,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
         )}
 
         <div className="form-group">
-          <label className="form-label">CSV File</label>
+          <label className="form-label">CSV file</label>
           <input
             type="file"
             accept=".csv"
@@ -222,7 +226,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             onChange={handleFileChange}
             required
           />
-          <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.5rem' }}>
+          <label className="check-label mt-2">
             <input
               type="checkbox"
               checked={hasHeader}
@@ -230,18 +234,18 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                 setHasHeader(e.target.checked);
               }}
             />
-            <span style={{ fontSize: '0.875rem' }}>CSV has a header row</span>
+            CSV has a header row
           </label>
         </div>
 
         {csvData && (
           <div className="mt-4">
-            <h3 className="mb-2">Map CSV Columns</h3>
+            <h3 className="section-title">Map CSV columns</h3>
 
             <div className="form-group">
-              <label className="form-label">Amount Format</label>
+              <label className="form-label">Amount format</label>
               <div className="flex gap-4">
-                <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <label className="check-label">
                   <input
                     type="radio"
                     name="amountMode"
@@ -255,7 +259,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                   />
                   Single amount column
                 </label>
-                <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <label className="check-label">
                   <input
                     type="radio"
                     name="amountMode"
@@ -272,7 +276,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               </div>
               {amountMode === 'split' && (
                 <p className="list-item-subtitle mt-1">
-                  Credits will be stored as positive, debits as negative.
+                  A value in the credit column makes the row money in; a value in the debit column makes it money out.
                 </p>
               )}
             </div>
@@ -296,7 +300,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                   }}
                   required={field.required}
                 >
-                  <option value="">Select Column</option>
+                  <option value="">Select column</option>
                   {columnLabels.map((label, idx) => (
                     <option key={idx} value={idx}>{label}</option>
                   ))}
@@ -309,21 +313,21 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               </div>
             ))}
 
-            <div className="card mb-4 mt-4" style={{ backgroundColor: 'var(--bg)' }}>
-              <div className="form-group" style={{ marginBottom: '0.5rem' }}>
-                <label className="flex items-center gap-2" style={{ cursor: 'pointer' }}>
+            <div className="card card-inset mb-4 mt-4">
+              <div className="form-group mb-2">
+                <label className="check-label">
                   <input
                     type="checkbox"
                     checked={saveTemplate}
                     onChange={(e) => setSaveTemplate(e.target.checked)}
                   />
-                  <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>Save as template</span>
+                  Save as template
                 </label>
               </div>
 
               {saveTemplate && (
-                <div className="form-group" style={{ marginBottom: 0 }}>
-                  <label className="form-label">Template Name</label>
+                <div className="form-group mb-0">
+                  <label className="form-label">Template name</label>
                   <input
                     type="text"
                     className="form-input"
@@ -337,7 +341,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             </div>
 
             <div className="mt-4">
-              <h4 className="mb-2">Input Preview</h4>
+              <h4 className="section-label">Input preview</h4>
               <div className="table-container">
                 <table className="table">
                   <thead>
@@ -361,7 +365,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             </div>
 
             <div className="mt-4">
-              <h4 className="mb-2">Output Preview</h4>
+              <h4 className="section-label">Output preview</h4>
               <div className="table-container">
                 <table className="table">
                   <thead>
@@ -371,7 +375,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                       {amountMode === 'single' ? (
                         <>
                           <th>Amount</th>
-                          <th>Is Credit</th>
+                          <th>Is credit</th>
                         </>
                       ) : (
                         <>
@@ -385,20 +389,20 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                   <tbody>
                     {previewDataRows.map((row, i) => (
                       <tr key={i}>
-                        <td>{mapping.date !== undefined ? row[mapping.date] : <span className="list-item-subtitle">(unmapped)</span>}</td>
-                        <td>{mapping.description !== undefined ? row[mapping.description] : <span className="list-item-subtitle">(unmapped)</span>}</td>
+                        <td>{mappedCell(row, 'date')}</td>
+                        <td>{mappedCell(row, 'description')}</td>
                         {amountMode === 'single' ? (
                           <>
-                            <td>{mapping.amount !== undefined ? row[mapping.amount] : <span className="list-item-subtitle">(unmapped)</span>}</td>
-                            <td>{mapping.isCredit !== undefined ? row[mapping.isCredit] : <span className="list-item-subtitle">(unmapped)</span>}</td>
+                            <td>{mappedCell(row, 'amount')}</td>
+                            <td>{mappedCell(row, 'isCredit')}</td>
                           </>
                         ) : (
                           <>
-                            <td>{mapping.credit !== undefined ? row[mapping.credit] : <span className="list-item-subtitle">(unmapped)</span>}</td>
-                            <td>{mapping.debit !== undefined ? row[mapping.debit] : <span className="list-item-subtitle">(unmapped)</span>}</td>
+                            <td>{mappedCell(row, 'credit')}</td>
+                            <td>{mappedCell(row, 'debit')}</td>
                           </>
                         )}
-                        <td>{mapping.category !== undefined ? row[mapping.category] : <span className="list-item-subtitle">(unmapped)</span>}</td>
+                        <td>{mappedCell(row, 'category')}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -407,25 +411,25 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             </div>
 
             {result ? (
-              <div className="card mt-4" style={{ backgroundColor: 'var(--bg)' }}>
-                <div className="flex gap-4" style={{ flexWrap: 'wrap', justifyContent: 'center', marginBottom: '1rem' }}>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--success)' }}>{result.imported}</div>
-                    <div className="list-item-subtitle">Imported</div>
+              <div className="card card-inset mt-4">
+                <div className="stat-row mb-4">
+                  <div className="stat">
+                    <div className="stat-value text-success">{result.imported.toLocaleString()}</div>
+                    <div className="stat-label">Imported</div>
                   </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: 'var(--text-muted)' }}>{result.skipped}</div>
-                    <div className="list-item-subtitle">Skipped (duplicates)</div>
+                  <div className="stat">
+                    <div className="stat-value text-muted">{result.skipped.toLocaleString()}</div>
+                    <div className="stat-label">Skipped (duplicates)</div>
                   </div>
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={{ fontSize: '1.5rem', fontWeight: 'bold', color: result.failed > 0 ? 'var(--danger)' : 'var(--text-muted)' }}>{result.failed}</div>
-                    <div className="list-item-subtitle">Failed (invalid rows)</div>
+                  <div className="stat">
+                    <div className={`stat-value ${result.failed > 0 ? 'text-danger' : 'text-muted'}`}>{result.failed.toLocaleString()}</div>
+                    <div className="stat-label">Failed (invalid rows)</div>
                   </div>
                 </div>
 
                 {result.failedRows.length > 0 && (
                   <div className="mt-4 mb-4">
-                    <h4 className="mb-2" style={{ color: 'var(--danger)' }}>Failed Rows</h4>
+                    <h4 className="section-label text-danger">Failed rows</h4>
                     <div className="table-container">
                       <table className="table">
                         <thead>
@@ -444,7 +448,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                               <td>{mapping.date !== undefined ? fr.row[mapping.date] || '(empty)' : '(unmapped)'}</td>
                               <td>{mapping.description !== undefined ? fr.row[mapping.description] || '(empty)' : '(unmapped)'}</td>
                               <td>{getAmountDisplay(fr.row) || '(empty)'}</td>
-                              <td style={{ color: 'var(--danger)' }}>{fr.reason}</td>
+                              <td className="text-danger">{fr.reason}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -454,26 +458,33 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                 )}
 
                 <div className="flex gap-2">
-                  <a href="/transactions" className="btn btn-primary w-full" style={{ textAlign: 'center' }}>
-                    View Transactions
+                  <a
+                    href={result.uploadId ? `/transactions?uploadId=${result.uploadId}` : '/transactions'}
+                    className="btn btn-primary w-full"
+                  >
+                    View imported transactions
                   </a>
                   <button
                     type="button"
                     className="btn btn-secondary w-full"
                     onClick={() => {
                       setResult(null);
+    setUploadError(null);
                       setFile(null);
                       setCsvData(null);
                     }}
                   >
-                    Upload Another
+                    Upload another
                   </button>
                 </div>
               </div>
             ) : (
-              <button type="submit" className="btn btn-primary mt-4 w-full" disabled={uploading}>
-                {uploading ? 'Uploading…' : 'Finish Upload'}
-              </button>
+              <>
+                {uploadError && <p className="form-error mt-4" role="alert">{uploadError}</p>}
+                <button type="submit" className="btn btn-primary mt-4 w-full" disabled={uploading}>
+                  {uploading ? 'Uploading…' : 'Finish upload'}
+                </button>
+              </>
             )}
           </div>
         )}

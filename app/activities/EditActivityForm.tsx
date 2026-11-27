@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { updateActivity } from '@/lib/actions/activities';
+import ActivityFields from './ActivityFields';
 
 type Activity = {
   id: number;
@@ -12,19 +13,14 @@ type Activity = {
   budget: string | null;
 };
 
-const STATUS_OPTIONS = ['TODO', 'Planning', 'Started', 'Finished'];
-const TYPE_SUGGESTIONS = ['Travel', 'Event', 'Home', 'Vehicle', 'Education', 'Health', 'Entertainment', 'Other'];
-
+/** The activity card's corner "Edit" button, expanding in place into the activity fields. */
 export default function EditActivityForm({ activity }: { activity: Activity }) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   if (!editing) {
     return (
-      <button
-        onClick={() => setEditing(true)}
-        className="btn btn-secondary btn-sm card-corner-action"
-      >
+      <button onClick={() => setEditing(true)} className="btn btn-secondary btn-sm card-corner-action">
         Edit
       </button>
     );
@@ -32,71 +28,15 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
 
   return (
     <form
-      action={async (formData) => {
+      className="mt-4"
+      action={(formData) => {
         startTransition(async () => {
           await updateActivity(activity.id, formData);
           setEditing(false);
         });
       }}
-      style={{ flex: 1 }}
     >
-      <div className="flex gap-4" style={{ flexWrap: 'wrap', marginBottom: '0.75rem' }}>
-        <div className="form-group" style={{ flex: '1 1 200px', marginBottom: 0 }}>
-          <label className="form-label">Name</label>
-          <input
-            type="text"
-            name="name"
-            defaultValue={activity.name}
-            className="form-input"
-            required
-            autoFocus
-          />
-        </div>
-        <div className="form-group" style={{ flex: '2 1 300px', marginBottom: 0 }}>
-          <label className="form-label">Description</label>
-          <textarea
-            name="description"
-            defaultValue={activity.description ?? ''}
-            className="form-input"
-            rows={3}
-            style={{ resize: 'vertical' }}
-          />
-        </div>
-        <div className="form-group" style={{ flex: '0 1 160px', marginBottom: 0 }}>
-          <label className="form-label">Status</label>
-          <select name="status" defaultValue={activity.status} className="form-select">
-            {STATUS_OPTIONS.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </div>
-        <div className="form-group" style={{ flex: '0 1 180px', marginBottom: 0 }}>
-          <label className="form-label">Type</label>
-          <input
-            type="text"
-            name="type"
-            defaultValue={activity.type ?? ''}
-            className="form-input"
-            placeholder="e.g. Travel"
-            list="edit-type-suggestions"
-          />
-          <datalist id="edit-type-suggestions">
-            {TYPE_SUGGESTIONS.map(t => <option key={t} value={t} />)}
-          </datalist>
-        </div>
-        <div className="form-group" style={{ flex: '0 1 160px', marginBottom: 0 }}>
-          <label className="form-label">Budget</label>
-          <input
-            type="number"
-            name="budget"
-            defaultValue={activity.budget ?? ''}
-            className="form-input"
-            placeholder="Optional"
-            min="0"
-            step="0.01"
-          />
-        </div>
-      </div>
+      <ActivityFields idPrefix={`edit-activity-${activity.id}`} defaults={activity} autoFocus />
       <div className="flex gap-2">
         <button type="submit" className="btn btn-primary btn-sm" disabled={isPending}>
           {isPending ? 'Saving…' : 'Save'}

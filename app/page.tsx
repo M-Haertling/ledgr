@@ -3,7 +3,9 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import PageHeader from '@/app/components/PageHeader';
 import BudgetBar from '@/app/components/BudgetBar';
-import { formatMoney } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import { pluralize } from '@/lib/utils/text';
+import StatusBadge from '@/app/components/StatusBadge';
 import TxAmount from '@/app/components/TxAmount';
 import { formatLongDate, formatRowDate, formatMonth, formatMonthYear } from '@/lib/utils/date';
 import {
@@ -69,7 +71,7 @@ export default async function Home() {
             {uncategorized > 0 && (
               <li>
                 <span>
-                  <strong>{uncategorized.toLocaleString()}</strong> transaction{uncategorized === 1 ? '' : 's'} need a category
+                  <strong>{pluralize(uncategorized, 'transaction')}</strong> {uncategorized === 1 ? 'needs' : 'need'} a category
                 </span>
                 <Link href="/transactions?uncategorized=true">Review →</Link>
               </li>
@@ -77,7 +79,7 @@ export default async function Home() {
             {unlinkedTransfers > 0 && (
               <li>
                 <span>
-                  <strong>{unlinkedTransfers.toLocaleString()}</strong> likely transfer pair{unlinkedTransfers === 1 ? '' : 's'} (such as card payments) {unlinkedTransfers === 1 ? 'isn’t' : 'aren’t'} linked yet
+                  <strong>{pluralize(unlinkedTransfers, 'likely transfer pair')}</strong> (such as card payments) {unlinkedTransfers === 1 ? 'isn’t' : 'aren’t'} linked yet
                 </span>
                 <Link href="/transactions?findTransfers=1">Review →</Link>
               </li>
@@ -107,7 +109,7 @@ export default async function Home() {
               <li key={a.id}>
                 <span>
                   <strong>{a.name}</strong> is{' '}
-                  <span style={{ color: 'var(--status-over)', fontWeight: 600 }}>{formatMoney(a.spent - (a.budget ?? 0))} over budget</span>
+                  <span className="status-over">{formatMoney(a.spent - (a.budget ?? 0))} over budget</span>
                 </span>
                 <Link href={`/activities/${a.id}`}>View →</Link>
               </li>
@@ -118,10 +120,10 @@ export default async function Home() {
 
       <div className="dashboard-grid mb-4">
         <div className="card">
-          <div className="list-item-subtitle">
+          <h2 className="card-title">
             {spending.month ? `Spent in ${formatMonthYear(spending.month)}` : 'Spending'}
-          </div>
-          <div style={{ fontSize: '2rem', fontWeight: 700 }}>{formatMoney(spending.spent)}</div>
+          </h2>
+          <div className="stat-value">{formatMoney(spending.spent)}</div>
           {spending.month && spending.prevMonth && (
             <div className="list-item-subtitle">
               {formatMoney(spending.prevSpent)} in {formatMonth(spending.prevMonth)}
@@ -129,7 +131,7 @@ export default async function Home() {
             </div>
           )}
           {spending.month && spending.lastTransactionDate && (
-            <div className="list-item-subtitle" style={{ marginTop: '0.25rem' }}>
+            <div className="list-item-subtitle mt-1">
               Last complete month{hasNewerData && <> — newest transaction is {formatRowDate(spending.lastTransactionDate)}</>}.
               Net of refunds; transfers excluded.
             </div>
@@ -138,8 +140,8 @@ export default async function Home() {
         </div>
 
         <div className="card">
-          <h2 className="card-title" style={{ marginBottom: '0.25rem' }}>Accounts</h2>
-          <div className="list-item-subtitle" style={{ marginBottom: '0.5rem' }}>Net of imported transactions (credits − debits)</div>
+          <h2 className="card-title mb-1">Accounts</h2>
+          <div className="list-item-subtitle mb-2">Net of imported transactions (credits − debits)</div>
           {accountSummaries.length === 0 ? (
             <p className="text-muted">No accounts yet.</p>
           ) : (
@@ -147,7 +149,7 @@ export default async function Home() {
               {accountSummaries.map((a) => (
                 <li key={a.id}>
                   <Link href={`/transactions?accountIds=${a.id}`}>{a.name}</Link>
-                  <span className={a.net < 0 ? 'money-out' : 'money-in'} style={{ fontWeight: 600 }}>
+                  <span className={`${moneyClass(a.net >= 0)} font-semibold`}>
                     {formatMoney(a.net, { signed: true })}
                   </span>
                 </li>
@@ -158,8 +160,8 @@ export default async function Home() {
       </div>
 
       <div className="card mb-4">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="card-title" style={{ margin: 0 }}>Recent transactions</h2>
+        <div className="card-header">
+          <h2 className="card-title">Recent transactions</h2>
           <Link href="/transactions">View all →</Link>
         </div>
         {recent.length === 0 ? (
@@ -173,7 +175,7 @@ export default async function Home() {
                   <th>Description</th>
                   <th>Account</th>
                   <th>Category</th>
-                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th className="num">Amount</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,7 +193,7 @@ export default async function Home() {
                             ? <span className="text-muted">Split</span>
                             : <span className="chip-accent">Uncategorized</span>}
                     </td>
-                    <td className="c-amount" style={{ textAlign: 'right', fontWeight: 600 }}>
+                    <td className="c-amount num font-semibold">
                       <TxAmount amount={t.amount} isCredit={t.isCredit} type={t.type} />
                     </td>
                   </tr>
@@ -203,8 +205,8 @@ export default async function Home() {
       </div>
 
       <div className="card">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="card-title" style={{ margin: 0 }}>Active activities</h2>
+        <div className="card-header">
+          <h2 className="card-title">Active activities</h2>
           <Link href="/activities">View all →</Link>
         </div>
         {activeActivities.length === 0 ? (
@@ -213,9 +215,9 @@ export default async function Home() {
           <div className="activity-progress-list">
             {activeActivities.map((a) => (
               <div key={a.id}>
-                <div className="flex justify-between items-center" style={{ marginBottom: '0.25rem' }}>
-                  <Link href={`/activities/${a.id}`} style={{ fontWeight: 600 }}>{a.name}</Link>
-                  <span className="badge">{a.status}</span>
+                <div className="flex justify-between items-center mb-1">
+                  <Link href={`/activities/${a.id}`} className="font-semibold">{a.name}</Link>
+                  <StatusBadge status={a.status} />
                 </div>
                 <BudgetBar spent={a.spent} budget={a.budget} />
               </div>

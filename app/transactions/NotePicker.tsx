@@ -28,10 +28,9 @@ export default function NotePicker({
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className={`tx-icon-btn${hasNotes ? ' is-on' : ''}`}
         onClick={() => setDialogOpen(true)}
         disabled={isPending}
-        style={{ color: hasNotes ? 'var(--primary)' : 'var(--text-muted)', opacity: hasNotes ? 1 : 0.5 }}
         title={hasNotes ? `Note: ${currentNotes}` : 'Add note'}
         aria-label={hasNotes ? 'Edit note' : 'Add note'}
       >

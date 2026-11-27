@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect } from 'react';
 import { linkTransaction, unlinkTransaction, getTransactionsForPicker } from '@/lib/actions/activities';
 import { formatDate } from '@/lib/utils/date';
-import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 
 type Transaction = {
@@ -12,9 +12,11 @@ type Transaction = {
   description: string;
   amount: string;
   isCredit: boolean;
+  type?: string | null;
   account: { name: string };
 };
 
+/** Modal with live search to link/unlink transactions to one activity update. */
 export default function TransactionPicker({
   updateId,
   linkedIds,
@@ -58,65 +60,45 @@ export default function TransactionPicker({
 
   return (
     <Modal open onClose={onClose} title="Link transactions" width={640}>
-      <div className="form-group" style={{ marginBottom: '0.75rem' }}>
+      <div className="form-group mb-3">
         <input
           type="text"
           className="form-input"
           placeholder="Search by description…"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setLoading(true); }}
+          aria-label="Search transactions"
           autoFocus
         />
       </div>
 
-      <div>
-        {loading ? (
-          <p className="text-muted" style={{ padding: '0.5rem' }}>Loading…</p>
-        ) : results.length === 0 ? (
-          <p className="text-muted" style={{ padding: '0.5rem' }}>No transactions found.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            {results.map((tx) => {
-              const isLinked = linked.has(tx.id);
-              return (
-                <button
-                  key={tx.id}
-                  onClick={() => toggle(tx.id)}
-                  disabled={isPending}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    padding: '0.5rem 0.75rem',
-                    background: isLinked ? 'rgba(37,99,235,0.08)' : 'var(--bg)',
-                    border: isLinked ? '1px solid rgba(37,99,235,0.3)' : '1px solid var(--border)',
-                    borderRadius: '0.375rem',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    width: '100%',
-                  }}
-                >
-                  <span style={{ width: '1.25rem', flexShrink: 0, color: isLinked ? 'var(--primary)' : 'var(--text-muted)', fontWeight: 700 }}>
-                    {isLinked ? '✓' : '+'}
-                  </span>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', flexShrink: 0, width: '6rem' }}>
-                    {formatDate(tx.date)}
-                  </span>
-                  <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.875rem' }}>
-                    {tx.description}
-                  </span>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-                    {tx.account.name}
-                  </span>
-                  <span className={moneyClass(tx.isCredit)} style={{ fontWeight: 600, flexShrink: 0, fontSize: '0.875rem' }}>
-                    {formatMoney(tx.amount, { isCredit: tx.isCredit })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {loading ? (
+        <p className="pick-empty">Loading…</p>
+      ) : results.length === 0 ? (
+        <p className="pick-empty">No transactions found.</p>
+      ) : (
+        <div className="pick-list">
+          {results.map((tx) => {
+            const isLinked = linked.has(tx.id);
+            return (
+              <button
+                key={tx.id}
+                type="button"
+                className={`pick-item${isLinked ? ' is-selected' : ''}`}
+                aria-pressed={isLinked}
+                onClick={() => toggle(tx.id)}
+                disabled={isPending}
+              >
+                <span className="pick-check">{isLinked ? '✓' : '+'}</span>
+                <span className="pick-date">{formatDate(tx.date)}</span>
+                <span className="pick-main">{tx.description}</span>
+                <span className="pick-meta">{tx.account.name}</span>
+                <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} className="pick-amount" />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </Modal>
   );
 }

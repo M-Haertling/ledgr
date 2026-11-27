@@ -6,6 +6,7 @@ import OverflowMenu from '@/app/components/OverflowMenu';
 import { ToastProvider, useToast } from '@/app/components/Toast';
 import { deduplicateTransactions } from '@/lib/actions/transactions';
 import FindTransfersDialog from './FindTransfersDialog';
+import { pluralize } from '@/lib/utils/text';
 
 /**
  * The Transactions header "⋯" menu: Find transfer pairs (also opened by
@@ -41,7 +42,7 @@ function Menu() {
     startTransition(async () => {
       try {
         const removed = await deduplicateTransactions();
-        toast(removed === 0 ? 'No duplicates found' : `Removed ${removed.toLocaleString()} duplicate${removed === 1 ? '' : 's'}`);
+        toast(removed === 0 ? 'No duplicates found' : `Removed ${pluralize(removed, 'duplicate')}`);
       } catch {
         toast('Deduplicate failed', 'error');
       }

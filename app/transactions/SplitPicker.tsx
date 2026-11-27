@@ -31,17 +31,12 @@ export default function SplitPicker({
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className={`tx-icon-btn${isSplit ? ' is-on' : ''}`}
         onClick={() => setOpen(true)}
         title={isSplit ? `Edit split (${splitCount} items)` : 'Split into line items'}
         aria-label={isSplit ? 'Edit split' : 'Split transaction'}
-        style={{
-          color: isSplit ? 'var(--primary)' : 'var(--text-muted)',
-          fontWeight: isSplit ? 600 : 400,
-          whiteSpace: 'nowrap',
-        }}
       >
-        <Icon name="split" filled={isSplit} />{isSplit ? <sup style={{ fontSize: '0.65rem' }}>{splitCount}</sup> : ''}
+        <Icon name="split" filled={isSplit} />{isSplit ? <sup className="tx-icon-count">{splitCount}</sup> : ''}
       </button>
 
       {open && (

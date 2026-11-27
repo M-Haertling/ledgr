@@ -13,7 +13,8 @@ import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
 import { getTransactionTotals } from '@/lib/api/transactionTotals';
-import { formatMoney } from '@/lib/utils/amount';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import { pluralize } from '@/lib/utils/text';
 import PageHeader from '@/app/components/PageHeader';
 import { getActivitiesForSelect } from '@/lib/actions/activities';
 
@@ -152,7 +153,7 @@ export default async function TransactionsPage({
         }
         const qs = clearParams.toString();
         return (
-          <div className="card mb-4" style={{ padding: '0.75rem 1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="card card-banner mb-4">
             <span>
               Showing transactions from upload #{uploadId}
               {uploadInfo && <> — {uploadInfo.fileName ?? 'legacy upload'} ({uploadInfo.accountName})</>}
@@ -183,12 +184,12 @@ export default async function TransactionsPage({
       />
 
       <div className="totals-bar" aria-label="Totals for the current filter">
-        <span><strong>{totals.count.toLocaleString()}</strong> transaction{totals.count === 1 ? '' : 's'}</span>
+        <span><strong>{pluralize(totals.count, 'transaction')}</strong></span>
         <span>Out <strong className="money-out">{formatMoney(-totals.moneyOut)}</strong></span>
         <span>In <strong className="money-in">{formatMoney(totals.moneyIn, { signed: true })}</strong></span>
-        <span>Net <strong className={totals.net < 0 ? 'money-out' : 'money-in'}>{formatMoney(totals.net, { signed: true })}</strong></span>
+        <span>Net <strong className={moneyClass(totals.net >= 0)}>{formatMoney(totals.net, { signed: true })}</strong></span>
         {totals.transferCount > 0 && (
-          <span className="text-muted">{totals.transferCount.toLocaleString()} transfer{totals.transferCount === 1 ? '' : 's'} not counted</span>
+          <span className="text-muted">{pluralize(totals.transferCount, 'transfer')} not counted</span>
         )}
       </div>
 

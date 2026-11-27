@@ -89,7 +89,7 @@ export default function EditCategoryForm({
 
   const rolledUp = collapsible ? ` (includes ${collapsible.childCount} in this group)` : '';
   return (
-    <tr style={collapsible ? { background: 'var(--surface-muted)' } : undefined}>
+    <tr className={collapsible ? 'setup-parent-row' : undefined}>
       <td className={indent ? 'setup-indent' : undefined}>
         <div className="setup-name">
           {collapsible && (
@@ -104,7 +104,7 @@ export default function EditCategoryForm({
             </button>
           )}
           <CategoryDot color={category.color} />
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{category.name}</span>
+          <span className="text-ellipsis">{category.name}</span>
           {collapsible && <span className="setup-group-count">{collapsible.childCount}</span>}
         </div>
       </td>

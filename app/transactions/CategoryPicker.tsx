@@ -37,21 +37,8 @@ export default function CategoryPicker({
   transactionType: string;
   isSplit?: boolean;
 }) {
-  if (transactionType === 'transfer') {
-    return (
-      <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
-        — N/A (transfer) —
-      </span>
-    );
-  }
-
-  if (isSplit) {
-    return (
-      <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>
-        — Split —
-      </span>
-    );
-  }
+  if (transactionType === 'transfer') return <span className="inline-static">— N/A (transfer) —</span>;
+  if (isSplit) return <span className="inline-static">— Split —</span>;
 
   return (
     <CategoryEditor
@@ -123,8 +110,7 @@ function CategoryEditor({
   return (
     <select
       ref={selectRef}
-      className="form-select"
-      style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '112px' }}
+      className="form-select form-select-inline"
       value={currentCategoryId ?? ''}
       onBlur={() => setEditing(false)}
       onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}

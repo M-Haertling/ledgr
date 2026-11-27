@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { splitTransaction, unsplitTransaction, getTransactionSplits } from '@/lib/actions/transactions';
 import Modal from '@/app/components/Modal';
+import Icon from '@/app/components/Icon';
 import { formatMoney } from '@/lib/utils/amount';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
@@ -145,8 +146,7 @@ export default function SplitTransactionDialog({
             {isSplit && (
               <button
                 type="button"
-                className="btn btn-secondary"
-                style={{ marginRight: 'auto' }}
+                className="btn btn-secondary modal-footer-start"
                 onClick={handleUnsplit}
                 disabled={isPending}
               >
@@ -163,7 +163,7 @@ export default function SplitTransactionDialog({
         ) : undefined
       }
     >
-      <p className="text-muted" style={{ marginTop: 0, marginBottom: '1rem', fontSize: '0.85rem' }}>
+      <p className="form-hint mb-4">
         {parentDescription} · total {formatMoney(Number(parentAmount))}
       </p>
 
@@ -171,23 +171,23 @@ export default function SplitTransactionDialog({
         <p className="text-muted">Loading line items…</p>
       ) : (
         <>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '0.75rem' }}>
+          <div className="split-rows">
             {rows.map((row, idx) => (
-              <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <div key={idx} className="split-row">
                 <input
                   type="text"
                   value={row.description}
                   onChange={(e) => updateRow(idx, { description: e.target.value })}
                   placeholder="Description"
-                  className="form-input"
-                  style={{ flex: '2 1 160px', minWidth: '120px' }}
+                  aria-label="Line item description"
+                  className="form-input split-desc"
                   disabled={isPending}
                 />
                 <select
-                  className="form-select"
+                  className="form-select split-category"
+                  aria-label="Line item category"
                   value={row.categoryId}
                   onChange={(e) => updateRow(idx, { categoryId: e.target.value })}
-                  style={{ flex: '1 1 130px', minWidth: '120px' }}
                   disabled={isPending}
                 >
                   <option value="">Uncategorized</option>
@@ -214,44 +214,38 @@ export default function SplitTransactionDialog({
                   onDoubleClick={() => fillRemainder(idx)}
                   title="Double-click to fill the remaining amount"
                   placeholder="0.00"
-                  className="form-input"
-                  style={{ flex: '0 0 100px', width: '100px', textAlign: 'right' }}
+                  aria-label="Line item amount"
+                  className="form-input split-amount"
                   disabled={isPending}
                 />
                 <button
                   type="button"
+                  className="icon-btn icon-btn-danger split-remove"
                   onClick={() => removeRow(idx)}
                   disabled={isPending || rows.length <= 2}
                   title="Remove line item"
-                  style={{
-                    border: '1px solid var(--border)',
-                    background: 'none',
-                    borderRadius: '4px',
-                    cursor: rows.length <= 2 ? 'not-allowed' : 'pointer',
-                    padding: '0 0.5rem',
-                    color: 'var(--text-muted)',
-                  }}
+                  aria-label="Remove line item"
                 >
-                  ✕
+                  <Icon name="trash" />
                 </button>
               </div>
             ))}
           </div>
 
-          <div className="flex" style={{ justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <div className="flex justify-between items-center mb-4">
             <button type="button" className="btn btn-secondary btn-sm" onClick={addRow} disabled={isPending}>
               + Add line item
             </button>
-            <span style={{ fontSize: '0.9rem' }}>
+            <span>
               Remaining:{' '}
-              <strong style={{ color: remainingCents === 0 ? 'var(--success)' : 'var(--danger)' }}>
+              <strong className={remainingCents === 0 ? 'text-success' : 'text-danger'}>
                 {fmt(remainingCents)}
               </strong>
             </span>
           </div>
 
           {error && (
-            <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: '0.75rem' }}>{error}</p>
+            <p className="form-error mb-3" role="alert">{error}</p>
           )}
         </>
       )}

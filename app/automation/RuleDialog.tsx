@@ -5,7 +5,8 @@ import Modal from '@/app/components/Modal';
 import CategorySelectOptions from './CategorySelectOptions';
 import { previewRule, saveRule, type RulePreview, type SaveRuleResult } from '@/lib/actions/rules';
 import { formatDate } from '@/lib/utils/date';
-import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
+import { pluralize } from '@/lib/utils/text';
 
 export type CategoryOption = { id: number; name: string; isParent?: boolean; indent?: boolean };
 export type NamedOption = { id: number; name: string };
@@ -98,7 +99,7 @@ export default function RuleDialog({
 
   const footer = (
     <>
-      {error && !error.field && <span className="rule-form-error" style={{ marginRight: 'auto' }}>{error.message}</span>}
+      {error && !error.field && <span className="rule-form-error modal-footer-start">{error.message}</span>}
       <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSaving}>
         Cancel
       </button>
@@ -144,8 +145,8 @@ export default function RuleDialog({
                 <span className="rule-form-hint">No existing transactions match.</span>
               ) : preview ? (
                 <>
-                  <div className="rule-preview-summary" style={{ opacity: previewLoading ? 0.6 : 1 }}>
-                    Matches <strong>{preview.matchCount.toLocaleString()}</strong> transaction{preview.matchCount !== 1 ? 's' : ''}
+                  <div className={`rule-preview-summary${previewLoading ? ' is-loading' : ''}`}>
+                    Matches <strong>{pluralize(preview.matchCount, 'transaction')}</strong>
                     {draft.categoryId != null && (
                       <> · <strong>{preview.wouldChange.toLocaleString()}</strong> would change category</>
                     )}
@@ -155,7 +156,7 @@ export default function RuleDialog({
                       <li key={s.id}>
                         <span className="rule-preview-date">{formatDate(s.date)}</span>
                         <span className="rule-preview-desc" title={s.description}>{s.description}</span>
-                        <span className={`rule-preview-amount ${moneyClass(s.isCredit)}`}>{formatMoney(s.amount, { isCredit: s.isCredit })}</span>
+                        <TxAmount amount={s.amount} isCredit={s.isCredit} className="rule-preview-amount" />
                       </li>
                     ))}
                   </ul>
@@ -229,10 +230,10 @@ export default function RuleDialog({
         </div>
 
         {tags.length > 0 && (
-          <div className="form-group" style={{ marginBottom: 0 }}>
+          <div className="form-group mb-0">
             <label className="form-label">Also add tags</label>
             <div className="rule-tag-picker" role="group" aria-label="Tags to add">
-              {draft.tagIds.length === 0 && <span className="rule-form-hint" style={{ margin: 0 }}>Click a tag to add it:</span>}
+              {draft.tagIds.length === 0 && <span className="rule-form-hint mt-0">Click a tag to add it:</span>}
               {tags.map(t => {
                 const on = draft.tagIds.includes(t.id);
                 return (

@@ -66,7 +66,7 @@ export default function EditAccountForm({
     <tr>
       <td>
         <div className="setup-name">
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{account.name}</span>
+          <span className="text-ellipsis">{account.name}</span>
           <span className="setup-sub">{typeLabel}</span>
         </div>
       </td>

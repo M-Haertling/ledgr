@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import MultiSelect from '../transactions/MultiSelect';
+import MultiSelect from '@/app/components/MultiSelect';
 
 type CategoryOption = { id: number; name: string; color?: string | null; isParent?: boolean; indent?: boolean };
 
@@ -96,8 +96,8 @@ export default function ReportsFiltersClient({
   return (
     <div>
       {preset === 'custom' && (
-        <div className="flex gap-2 items-end mb-2" style={{ flexWrap: 'wrap' }}>
-          <div className="form-group" style={{ marginBottom: 0 }}>
+        <div className="flex gap-2 items-end flex-wrap mb-2">
+          <div className="form-group mb-0">
             <label className="form-label">From</label>
             <input
               type="date"
@@ -106,7 +106,7 @@ export default function ReportsFiltersClient({
               onChange={e => { setFrom(e.target.value); apply({ from: e.target.value }); }}
             />
           </div>
-          <div className="form-group" style={{ marginBottom: 0 }}>
+          <div className="form-group mb-0">
             <label className="form-label">To</label>
             <input
               type="date"
@@ -118,8 +118,8 @@ export default function ReportsFiltersClient({
         </div>
       )}
 
-      <div className="flex gap-2 items-center mb-2" style={{ flexWrap: 'wrap' }}>
-        <span className="form-label" style={{ marginBottom: 0 }}>View by:</span>
+      <div className="flex gap-2 items-center flex-wrap mb-2">
+        <span className="form-label mb-0">View by:</span>
         <div className="btn-group">
           <button
             type="button"
@@ -138,36 +138,27 @@ export default function ReportsFiltersClient({
         </div>
       </div>
 
-      <div className="flex gap-2 items-center" style={{ flexWrap: 'wrap' }}>
-        <span className="form-label" style={{ marginBottom: 0 }}>Filter by:</span>
+      <div className="flex gap-2 items-center flex-wrap">
+        <span className="form-label mb-0">Filter by:</span>
         <MultiSelect
-          paramName="accountIds"
           label="Accounts"
           options={accounts.map(a => ({ id: a.id, name: a.name }))}
-          selected={accountIds}
           value={accountIds}
           onChange={(ids) => { setAccountIds(ids); apply({ accountIds: ids }); }}
-          basePath="/reports"
         />
         <MultiSelect
-          paramName="categoryIds"
           label="Categories"
           options={categoryOptions}
-          selected={categoryIds}
           value={categoryIds}
           onChange={(ids) => { setCategoryIds(ids); apply({ categoryIds: ids }); }}
-          basePath="/reports"
         />
         <MultiSelect
-          paramName="tagIds"
           label="Tags"
           options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
-          selected={tagIds}
           value={tagIds}
           onChange={(ids) => { setTagIds(ids); apply({ tagIds: ids }); }}
-          basePath="/reports"
         />
-        <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.875rem' }}>
+        <label className="check-label">
           <input
             type="checkbox"
             checked={includeUncategorized}

@@ -45,6 +45,21 @@ export function mergeActivityTransactions<T extends TxLike>(
   return { transactions, totalCost };
 }
 
+type UpdateLike = { newStatus: string | null; date: Date | string };
+
+/**
+ * An activity's start/finish dates, derived from its updates: the earliest
+ * update that moved it to `Started` / `Finished` (null when none did). Shared
+ * by the activity list and detail pages so they can't disagree.
+ */
+export function activityDateRange(updates: UpdateLike[]): { startDate: Date | null; endDate: Date | null } {
+  const earliest = (status: string) => {
+    const times = updates.filter((u) => u.newStatus === status).map((u) => new Date(u.date).getTime());
+    return times.length > 0 ? new Date(Math.min(...times)) : null;
+  };
+  return { startDate: earliest('Started'), endDate: earliest('Finished') };
+}
+
 /**
  * Re-derive an activity's status from its updates.
  *

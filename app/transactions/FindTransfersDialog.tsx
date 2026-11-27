@@ -88,13 +88,13 @@ export default function FindTransfersDialog({
         </>
       }
     >
-      <p className="text-muted" style={{ marginTop: 0 }}>
+      <p className="form-hint mb-4">
         Money moved between your own accounts, such as a card payment, isn&apos;t spending or income. Each pair below is a debit and
         a credit of the same amount in two accounts within a few days, not yet linked to each other. Linking marks both as one
         transfer and clears their category.
       </p>
 
-      {error && <p style={{ color: 'var(--danger)' }}>{error}</p>}
+      {error && <p className="form-error mb-3" role="alert">{error}</p>}
       {!result && !error && <p className="text-muted">Looking for pairs…</p>}
 
       {result && result.pairs.length === 0 && (
@@ -123,11 +123,11 @@ export default function FindTransfersDialog({
       )}
 
       {result && result.unpaired.length > 0 && (
-        <details style={{ marginTop: '1rem' }}>
+        <details className="mt-4">
           <summary className="text-muted">
             {result.unpaired.length} transfer{result.unpaired.length === 1 ? '' : 's'} with no linked partner
           </summary>
-          <p className="text-muted" style={{ fontSize: '0.85rem' }}>
+          <p className="form-hint">
             These are already marked as transfers, so they don&apos;t count as spending or income, but their other leg wasn&apos;t
             found, usually because that account&apos;s statement for those dates isn&apos;t imported. Importing it lets them be paired here.
           </p>
@@ -146,11 +146,11 @@ export default function FindTransfersDialog({
       )}
 
       {result && result.ambiguous.length > 0 && (
-        <details style={{ marginTop: '1rem' }}>
+        <details className="mt-4">
           <summary className="text-muted">
             {result.ambiguous.length} row{result.ambiguous.length === 1 ? '' : 's'} with more than one possible match
           </summary>
-          <p className="text-muted" style={{ fontSize: '0.85rem' }}>
+          <p className="form-hint">
             Link these one at a time: click the row&apos;s Type cell and choose Transfer to pick its partner.
           </p>
           <ul className="transfer-ambiguous-list">

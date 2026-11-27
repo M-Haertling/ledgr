@@ -200,18 +200,26 @@ a:hover {
   .form-group { min-width: 0 !important; }
 }
 
-/* Utilities */
+/* Utilities — layout and spacing (0 / .25 / .5 / .75 / 1rem) */
 .flex { display: flex; }
+.flex-1 { flex: 1; }
 .justify-between { justify-content: space-between; }
 .items-center { align-items: center; }
+.items-end { align-items: flex-end; }
 .flex-wrap { flex-wrap: wrap; }
-.min-w-0 { min-width: 0; }
 .gap-1 { gap: 0.25rem; }
 .gap-2 { gap: 0.5rem; }
 .gap-4 { gap: 1rem; }
+.mt-0 { margin-top: 0; }
+.mt-1 { margin-top: 0.25rem; }
+.mt-2 { margin-top: 0.5rem; }
+.mt-3 { margin-top: 0.75rem; }
 .mt-4 { margin-top: 1rem; }
+.mb-0 { margin-bottom: 0; }
+.mb-1 { margin-bottom: 0.25rem; }
+.mb-2 { margin-bottom: 0.5rem; }
+.mb-3 { margin-bottom: 0.75rem; }
 .mb-4 { margin-bottom: 1rem; }
-.mb-8 { margin-bottom: 2rem; }
 .w-full { width: 100%; }
 
 .grid {
@@ -219,7 +227,17 @@ a:hover {
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
 }
 
-.text-center { text-align: center; }
+/* Utilities — text */
+.text-sm { font-size: 0.8rem; }
+.font-semibold { font-weight: 600; }
+.nowrap { white-space: nowrap; }
+.break-all { word-break: break-all; }
+.text-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.text-danger { color: var(--danger); }
+.text-success { color: var(--success); }
+/* Budget status (neutral vs. money direction): over / within budget */
+.status-over { color: var(--status-over); font-weight: 600; }
+.status-ok { color: var(--status-ok); font-weight: 600; }
 
 /* Cards */
 .card {
@@ -331,13 +349,6 @@ a:hover {
 }
 
 /* Table-like lists */
-.list-container {
-  border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  overflow: hidden;
-  margin-top: 1.5rem;
-}
-
 .list-item {
   display: flex;
   justify-content: space-between;
@@ -349,11 +360,6 @@ a:hover {
 
 .list-item:last-child {
   border-bottom: none;
-}
-
-.list-item-title {
-  font-weight: 600;
-  font-size: 1rem;
 }
 
 .list-item-subtitle {
@@ -396,12 +402,6 @@ a:hover {
 
 .tag-badge-remove:hover {
   color: var(--danger);
-}
-
-.form-input-sm {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.75rem;
-  width: auto;
 }
 
 /* Tables */
@@ -503,9 +503,9 @@ a:hover {
   padding: 0.2rem 0.3rem;
 }
 
-/* Uniform square icon buttons for the Actions column. The note/tag/scissors
-   emoji have differing intrinsic widths, so fixing a square footprint keeps them
-   aligned across rows. Colour/state styling stays inline on each button. */
+/* Uniform square icon buttons for the Actions column (note, tags, split, transfer
+   link). A fixed square footprint keeps them aligned across rows; they are dimmed
+   until `.is-on` marks that the row has a note / tags / split / linked pair. */
 .tx-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -518,7 +518,13 @@ a:hover {
   cursor: pointer;
   font-size: 1rem;
   line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.5;
+  white-space: nowrap;
 }
+.tx-icon-btn:hover:not(:disabled) { opacity: 1; }
+.tx-icon-btn.is-on { color: var(--primary); opacity: 1; }
+.tx-icon-count { font-size: 0.65rem; font-weight: 600; }
 
 /* Click-to-edit cells: plain text that becomes a dropdown on click/focus */
 .inline-edit {
@@ -673,6 +679,7 @@ a:hover {
   margin-left: 0.25rem;
   color: var(--primary);
 }
+.sort-indicator.is-idle { color: inherit; opacity: 0.3; }
 
 /* Pagination */
 .pagination {
@@ -715,6 +722,25 @@ a:hover {
 .multi-select-option:hover {
   background-color: var(--bg);
 }
+.multi-select-option.is-indented { padding-left: 1.5rem; }
+.multi-select-option.is-parent { font-weight: 600; }
+.multi-select-empty { font-size: 0.75rem; color: var(--text-muted); padding: 0.25rem; }
+.multi-select-clear {
+  display: block;
+  width: 100%;
+  margin-top: 0.375rem;
+  padding: 0.375rem 0.5rem;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+/* A filter button with something selected */
+.btn.is-active { border-color: var(--primary); color: var(--primary); }
 
 /* Chart containers */
 .chart-container {
@@ -899,56 +925,32 @@ a:hover {
   to { opacity: 1; transform: none; }
 }
 
-/* Automation rules page */
-.rules-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.25rem;
-}
-
-.rules-header > :first-child {
-  flex: 1 1 22rem;
-  min-width: 0;
-}
-
-.rules-subtitle {
-  margin: 0.25rem 0 0;
-  color: var(--text-muted);
-  font-size: 0.875rem;
-}
-
-.rules-header-actions {
+/* Client-side filter bar above a list (Automation, Activities): search + dropdowns + Clear */
+.filter-bar {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
-}
-
-.rules-toolbar {
-  display: flex;
-  gap: 0.5rem;
-  flex-wrap: wrap;
+  align-items: center;
   margin-bottom: 1rem;
 }
-
-.rules-toolbar .form-select {
+.filter-bar .form-select {
   width: auto;
   min-width: 11rem;
 }
-
-.rules-search {
+.filter-search {
   flex: 1;
   min-width: 14rem;
+  max-width: 28rem;
 }
 
-.rules-empty {
+/* "Nothing here" card for an empty or fully-filtered list */
+.empty-state {
   text-align: center;
   color: var(--text-muted);
 }
+.empty-state p:not(:last-child) { margin-bottom: 1rem; }
 
-.rules-empty p { margin-bottom: 1rem; }
+/* Automation rules page */
 
 .setup-table-wrap {
   background: var(--card-bg);
@@ -1074,7 +1076,7 @@ a:hover {
 /* Setup-page tables (SetupTable): shared by Accounts, Categories, Tags, Automation, Activities */
 .setup-table { min-width: 560px; }
 .setup-table th.sortable { cursor: pointer; }
-.setup-table td.num, .setup-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .setup-name { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-weight: 600; }
 .setup-name .setup-sub { font-weight: 400; color: var(--text-muted); font-size: 0.8rem; }
 .setup-indent { padding-left: 1.75rem !important; }
@@ -1246,7 +1248,6 @@ tr:hover .icon-btn:not(:disabled) { opacity: 0.85; }
 .icon-btn:disabled { opacity: 0.25; cursor: default; }
 .icon-btn.btn-confirm-pending { color: #fff; opacity: 1; border-color: var(--danger); }
 
-.list-item-group { background: var(--surface-muted); }
 
 /* Page header (shared) */
 .page-header {
@@ -1365,3 +1366,186 @@ span.chip-accent { display: inline-block; padding: 0.05rem 0.45rem; border-width
 
 /* Browsers default textareas to monospace; use the app font (the SQL editor sets monospace inline). */
 textarea.form-input { font-family: inherit; }
+
+/* ── Shared component vocabulary ───────────────────────────────────────── */
+
+/* Section headings inside a page (below the PageHeader) and small labels inside cards/dialogs */
+.section-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.75rem; }
+.section-title-count { color: var(--text-muted); font-size: 0.875rem; font-weight: 400; }
+.section-label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.375rem; }
+.page-section { margin-top: 2.5rem; }
+
+/* Card variants */
+.card-has-corner { position: relative; }
+.card-has-corner > :first-child { padding-right: 4rem; }
+.card-inset { background-color: var(--bg); box-shadow: none; }
+.card-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.card-header .card-title { margin: 0; }
+.card-banner { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 0.75rem 1rem; }
+
+/* Form text: hints, inline errors/successes, checkbox/radio labels */
+.form-hint { font-size: 0.85rem; color: var(--text-muted); }
+.form-error { font-size: 0.875rem; color: var(--danger); }
+.form-success { font-size: 0.875rem; color: var(--success); }
+.check-label { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.875rem; }
+.form-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.form-group-inline { flex: 0 1 11rem; margin-bottom: 0; }
+textarea.form-input { resize: vertical; }
+.code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; min-height: 200px; padding: 0.75rem; }
+/* Compact select used for click-to-edit table cells */
+.form-select.form-select-inline { width: auto; padding: 0.2rem 0.4rem; font-size: 0.8rem; min-width: 7rem; }
+/* Non-editable placeholder in a click-to-edit cell (transfer / split) */
+.inline-static { color: var(--text-muted); font-size: 0.8rem; font-style: italic; }
+
+/* Alerts */
+.alert { display: flex; flex-direction: column; gap: 0.375rem; padding: 1rem; border-radius: 0.5rem; border: 1px solid; border-left-width: 4px; font-size: 0.875rem; }
+.alert p { margin: 0; color: var(--text-muted); }
+.alert code { font-size: 0.85rem; word-break: break-word; }
+.alert-error { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 35%, transparent); background: color-mix(in srgb, var(--danger) 8%, transparent); }
+.alert-warning { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 25%, transparent); border-left-color: var(--danger); background: color-mix(in srgb, var(--danger) 5%, transparent); }
+
+/* Stat tiles (upload result) and the dashboard's headline number */
+.stat-row { display: flex; gap: 2rem; flex-wrap: wrap; justify-content: center; }
+.stat { text-align: center; }
+.stat-value { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat .stat-value { font-size: 1.5rem; }
+.stat-label { color: var(--text-muted); font-size: 0.875rem; }
+
+/* Tables */
+.table-compact th, .table-compact td { padding: 0.5rem 0.75rem; font-size: 0.85rem; }
+.table .cell-ellipsis { max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.table-total-row td { font-weight: 700; padding-top: 0.75rem; border-top: 2px solid var(--border); }
+.table tr.is-busy td { opacity: 0.5; }
+/* Link-candidate highlighting: same day / within a few days */
+.table tr.match-exact td { background: color-mix(in srgb, var(--success) 12%, transparent); }
+.table tr.match-near td { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+
+/* Activity status badge: one tint per status, readable in light and dark */
+.status-badge { --status-color: var(--text-muted); color: var(--status-color); background: color-mix(in srgb, var(--status-color) 13%, transparent); border-color: color-mix(in srgb, var(--status-color) 30%, transparent); white-space: nowrap; }
+.status-todo { --status-color: var(--text-muted); }
+.status-planning { --status-color: var(--primary); }
+.status-started { --status-color: var(--warning); }
+.status-finished { --status-color: var(--success); }
+
+/* Selectable rows in picker dialogs (activity, event, transaction) */
+.pick-list { display: flex; flex-direction: column; gap: 0.25rem; }
+.pick-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.pick-item:hover:not(:disabled) { border-color: var(--text-muted); }
+.pick-item.is-selected { background: color-mix(in srgb, var(--primary) 8%, transparent); border-color: color-mix(in srgb, var(--primary) 35%, transparent); }
+.pick-item:disabled { cursor: default; opacity: 0.7; }
+.pick-check { width: 1.25rem; flex-shrink: 0; font-weight: 700; color: var(--text-muted); }
+.pick-item.is-selected .pick-check { color: var(--primary); }
+.pick-date { width: 6rem; flex-shrink: 0; font-size: 0.8rem; color: var(--text-muted); }
+.pick-main { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pick-meta { flex-shrink: 0; font-size: 0.8rem; color: var(--text-muted); }
+.pick-amount { flex-shrink: 0; font-weight: 600; }
+.pick-item .badge { flex-shrink: 0; }
+.pick-empty { padding: 0.5rem; font-size: 0.875rem; color: var(--text-muted); }
+
+/* Read-only detail panels (linked transfer pair, upload details) */
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.detail-panel { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; background: var(--bg); border-radius: 0.375rem; }
+.detail-panel-heading { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); }
+.detail-field-label { font-size: 0.75rem; color: var(--text-muted); }
+.detail-field-value { font-weight: 500; word-break: break-word; }
+@media (max-width: 560px) { .detail-grid { grid-template-columns: 1fr; } }
+
+/* Dialog sections and chips */
+.dialog-section { margin-bottom: 1rem; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.tag-badge.is-inherited { border-style: dashed; color: var(--text-muted); }
+/* Scrollable list of plain options (tag search results) */
+.option-list { border: 1px solid var(--border); border-radius: 0.375rem; max-height: 180px; overflow-y: auto; }
+.option-list-item { display: block; width: 100%; padding: 0.375rem 0.625rem; border: none; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; font-size: 0.875rem; text-align: left; cursor: pointer; }
+.option-list-item:last-child { border-bottom: none; }
+.option-list-item:hover:not(:disabled) { background: var(--surface-muted); }
+.option-list-item.is-create { color: var(--primary); font-style: italic; }
+/* A footer button pinned to the left of the others (Unsplit, a footer error) */
+.modal-footer-start { margin-right: auto; }
+
+/* Setup tables: linked names with a muted second line */
+.setup-link { font-weight: 500; color: var(--text); text-decoration: none; }
+.setup-link:hover { color: var(--primary); text-decoration: none; }
+.setup-sub-line { margin-top: 0.1rem; font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.setup-parent-row td { background: var(--surface-muted); }
+.setup-group-toggle.is-static { cursor: default; }
+
+/* Activities */
+.activity-fields { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.activity-fields > .form-group { flex: 1 1 9rem; }
+.activity-fields > .activity-field-name { flex: 1 1 100%; }
+.activity-fields > .activity-field-description { flex: 1 1 100%; }
+.activity-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--text-muted); }
+.activity-meta strong { color: var(--text); font-weight: 500; }
+.activity-budget { max-width: 26rem; }
+.update-feed { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 2rem; }
+.update-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.update-card-meta { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.update-card-date { font-size: 0.875rem; font-weight: 600; color: var(--text-muted); }
+.update-card-content { margin: 0 0 0.75rem; white-space: pre-wrap; }
+.mini-tx-list { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
+.mini-tx-list li { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 0.5rem; font-size: 0.8rem; background: var(--bg); border: 1px solid var(--border); border-radius: 0.375rem; }
+.mini-tx-desc { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Transactions table */
+.table-transactions .c-select, .table-transactions .c-actions { text-align: center; }
+.table-transactions th.c-select { width: 1%; }
+.table-transactions .c-date, .table-transactions .c-entry { white-space: nowrap; color: var(--text-muted); font-size: 0.875rem; }
+.table-transactions .c-amount { text-align: right; font-weight: 600; white-space: nowrap; }
+.table-transactions tr.is-selected td { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.tx-actions { display: flex; gap: 0.25rem; align-items: center; justify-content: center; }
+.tx-desc-sub { font-size: 0.7rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-subrow-marker { color: var(--text-muted); padding-right: 0.25rem; }
+.table-transactions tr.tx-subrow td { background: var(--surface-muted); font-size: 0.85rem; color: var(--text-muted); }
+.table-transactions tr.tx-subrow .c-desc { padding-left: 1.5rem; }
+.table-transactions tr.tx-subrow .c-amount { font-weight: 400; }
+.expand-btn { border: none; background: none; cursor: pointer; padding: 0 0.35rem 0 0; color: var(--text-muted); font: inherit; }
+/* Sticky bar shown while rows are selected */
+.selection-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.625rem 0.875rem;
+  margin-bottom: 0.75rem;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Split dialog line items */
+.split-rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+.split-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.split-desc { flex: 2 1 160px; min-width: 120px; }
+.split-row .split-category { flex: 1 1 130px; min-width: 120px; width: auto; }
+.split-amount { flex: 0 0 100px; width: 100px; text-align: right; }
+
+/* Reports breakdown row parts */
+.breakdown-row-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem; }
+.breakdown-row-name { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 500; }
+.breakdown-row-share { margin-right: 0.75rem; font-size: 0.8rem; color: var(--text-muted); }
+
+/* Automation */
+.rule-preview-summary.is-loading { opacity: 0.6; }
+
+/* A <label> styled as a button (file pickers) while its input is disabled */
+.btn.is-disabled { opacity: 0.6; cursor: not-allowed; }
+label.btn { cursor: pointer; }

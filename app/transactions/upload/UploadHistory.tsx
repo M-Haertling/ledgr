@@ -7,6 +7,7 @@ import Icon from '@/app/components/Icon';
 import { deleteUpload } from '@/lib/actions/uploads';
 import { formatDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
+import DetailField from '@/app/components/DetailField';
 
 export type UploadRow = {
   id: number;
@@ -33,24 +34,11 @@ export type UploadRow = {
 
 const COLUMN_COUNT = 9;
 
-const money = (n: number) => formatMoney(n);
-
 function dateRange(min: string | null, max: string | null) {
   if (!min || !max) return null;
   const a = formatDate(min);
   const b = formatDate(max);
   return a === b ? a : `${a} – ${b}`;
-}
-
-const muted: React.CSSProperties = { color: 'var(--text-muted)' };
-
-function Detail({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div style={{ fontSize: '0.75rem', ...muted }}>{label}</div>
-      <div>{children}</div>
-    </div>
-  );
 }
 
 export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
@@ -77,7 +65,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
   };
 
   if (uploads.length === 0) {
-    return <p style={muted}>No uploads yet.</p>;
+    return <p className="text-muted">No uploads yet.</p>;
   }
 
   return (
@@ -85,7 +73,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
       <table className="table table-uploads">
         <thead>
           <tr>
-            <th style={{ width: '2rem' }}></th>
+            <th style={{ width: '2rem' }}><span className="sr-only">Details</span></th>
             <th>Uploaded</th>
             <th>Account</th>
             <th>File</th>
@@ -95,9 +83,9 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
             <th title="Earliest – latest date of the transactions this upload actually added (after dedup)">
               Imported Dates
             </th>
-            <th style={{ textAlign: 'right' }}>Transactions</th>
-            <th style={{ textAlign: 'right' }}>Uncategorized</th>
-            <th></th>
+            <th className="num">Transactions</th>
+            <th className="num">Uncategorized</th>
+            <th><span className="sr-only">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -111,8 +99,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
             return (
               <Fragment key={u.id}>
                 <tr
-                  className={isOpen ? 'upload-row-open' : undefined}
-                  style={{ opacity: deletingId === u.id ? 0.5 : 1 }}
+                  className={[isOpen && 'upload-row-open', deletingId === u.id && 'is-busy'].filter(Boolean).join(' ') || undefined}
                 >
                   <td>
                     <button
@@ -126,7 +113,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
                       {isOpen ? '▾' : '▸'}
                     </button>
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }} suppressHydrationWarning>
+                  <td className="nowrap" suppressHydrationWarning>
                     {u.isLegacy
                       ? uploaded.toLocaleDateString()
                       : uploaded.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
@@ -141,23 +128,23 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
                         Legacy
                       </span>
                     ) : (
-                      <span style={{ wordBreak: 'break-all' }}>{u.fileName ?? <em>unknown</em>}</span>
+                      <span className="break-all">{u.fileName ?? <em>unknown</em>}</span>
                     )}
                   </td>
-                  <td className="wrap">{fileRange ?? <span style={muted}>—</span>}</td>
+                  <td className="wrap">{fileRange ?? <span className="text-muted">—</span>}</td>
                   <td className="wrap">
-                    {importedRange ?? <span style={muted}>{u.isLegacy ? '—' : 'nothing new'}</span>}
+                    {importedRange ?? <span className="text-muted">{u.isLegacy ? '—' : 'nothing new'}</span>}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="num">
                     {u.transactionCount > 0 ? (
                       <Link href={viewHref}>{u.transactionCount.toLocaleString()}</Link>
                     ) : (
                       0
                     )}
                   </td>
-                  <td style={{ textAlign: 'right' }}>
+                  <td className="num">
                     {u.uncategorizedCount > 0 ? (
-                      <Link href={`${viewHref}&uncategorized=true`}>{u.uncategorizedCount}</Link>
+                      <Link href={`${viewHref}&uncategorized=true`}>{u.uncategorizedCount.toLocaleString()}</Link>
                     ) : (
                       0
                     )}
@@ -177,27 +164,27 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
                   <tr className="upload-detail-row">
                     <td colSpan={COLUMN_COUNT}>
                       <div className="upload-details">
-                        <Detail label="CSV rows">
+                        <DetailField label="CSV rows">
                           {u.isLegacy ? (
-                            <span style={muted}>not recorded</span>
+                            <span className="text-muted">not recorded</span>
                           ) : (
                             <>
                               {u.rowCount} total · {u.importedCount} new · {u.skippedCount} duplicate ·{' '}
-                              <span style={{ color: u.failedCount > 0 ? 'var(--danger)' : undefined }}>
+                              <span className={u.failedCount > 0 ? 'text-danger' : undefined}>
                                 {u.failedCount} failed
                               </span>
                             </>
                           )}
-                        </Detail>
-                        <Detail label="Money out">{money(u.debitTotal)}</Detail>
-                        <Detail label="Money in">{money(u.creditTotal)}</Detail>
-                        <Detail label="Transfers">{u.transferCount}</Detail>
+                        </DetailField>
+                        <DetailField label="Money out">{formatMoney(u.debitTotal)}</DetailField>
+                        <DetailField label="Money in">{formatMoney(u.creditTotal)}</DetailField>
+                        <DetailField label="Transfers">{u.transferCount}</DetailField>
                         {removedSince > 0 && (
-                          <Detail label="Deleted since upload">{removedSince}</Detail>
+                          <DetailField label="Deleted since upload">{removedSince}</DetailField>
                         )}
-                        <Detail label="Template">
-                          {u.templateName ?? <span style={muted}>none</span>}
-                        </Detail>
+                        <DetailField label="Template">
+                          {u.templateName ?? <span className="text-muted">none</span>}
+                        </DetailField>
                       </div>
                     </td>
                   </tr>

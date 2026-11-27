@@ -36,12 +36,9 @@ export default async function UploadPage({
         <UploadForm accounts={allAccounts} templates={allTemplates} />
       </div>
 
-      <section id="history" style={{ marginTop: '2.5rem' }}>
-        <h2 className="mb-4">
-          Upload History{' '}
-          <span style={{ color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 400 }}>
-            ({total.toLocaleString()})
-          </span>
+      <section id="history" className="page-section">
+        <h2 className="section-title">
+          Upload history <span className="section-title-count">({total.toLocaleString()})</span>
         </h2>
         <UploadHistory uploads={uploads} />
 
@@ -52,7 +49,7 @@ export default async function UploadPage({
             ) : (
               <button className="btn btn-secondary btn-sm" disabled>← Previous</button>
             )}
-            <span style={{ color: 'var(--text-muted)' }}>
+            <span className="text-muted">
               Page {page + 1} of {totalPages}
             </span>
             {page < totalPages - 1 ? (
