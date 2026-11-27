@@ -1478,7 +1478,8 @@ textarea.form-input { resize: vertical; }
 .modal-footer-start { margin-right: auto; }
 
 /* Setup tables: linked names with a muted second line */
-.setup-link { font-weight: 500; color: var(--text); text-decoration: none; }
+/* Block + ellipsis so a long name truncates inside its fixed-width column (full name in the title) */
+.setup-link { display: block; font-weight: 500; color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setup-link:hover { color: var(--primary); text-decoration: none; }
 .setup-sub-line { margin-top: 0.1rem; font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setup-parent-row td { background: var(--surface-muted); }

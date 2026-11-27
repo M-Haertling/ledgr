@@ -141,8 +141,8 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
             {filtered.map((a) => (
               <tr key={a.id}>
                 <td>
-                  <Link href={`/activities/${a.id}`} className="setup-link">{a.name}</Link>
-                  {a.description && <div className="setup-sub-line">{a.description}</div>}
+                  <Link href={`/activities/${a.id}`} className="setup-link" title={a.name}>{a.name}</Link>
+                  {a.description && <div className="setup-sub-line" title={a.description}>{a.description}</div>}
                 </td>
                 <td><StatusBadge status={a.status} /></td>
                 <td>{a.type ? <span className="badge">{a.type}</span> : <Dash />}</td>
