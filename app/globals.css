@@ -1394,6 +1394,11 @@ textarea.form-input { resize: vertical; }
 .code-input { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.875rem; min-height: 200px; padding: 0.75rem; }
 /* Compact select used for click-to-edit table cells */
 .form-select.form-select-inline { width: auto; padding: 0.2rem 0.4rem; font-size: 0.8rem; min-width: 7rem; }
+/* Click-to-edit cell: the select is overlaid on the (hidden) button rather than
+   replacing it, so the column keeps its width while the dropdown is open. */
+.inline-swap { position: relative; display: inline-flex; max-width: 100%; vertical-align: middle; }
+.inline-swap.is-editing > .inline-edit { visibility: hidden; }
+.inline-swap > .form-select-inline { position: absolute; top: 50%; left: 0; transform: translateY(-50%); width: 100%; min-width: 0; }
 /* Non-editable placeholder in a click-to-edit cell (transfer / split) */
 .inline-static { color: var(--text-muted); font-size: 0.8rem; font-style: italic; }
 

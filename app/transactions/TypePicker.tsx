@@ -91,21 +91,9 @@ export default function TypePicker({
 
   return (
     <>
-      {editing ? (
-        <select
-          ref={selectRef}
-          className="form-select form-select-inline"
-          value={type}
-          disabled={isPending}
-          onBlur={() => setEditing(false)}
-          onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-          onChange={(e) => { setEditing(false); handleChange(e.target.value); }}
-        >
-          {/* Direction is shown by the amount's sign and color; this only converts to/from Transfer. */}
-          <option value={naturalType}>Regular</option>
-          <option value="transfer">Transfer</option>
-        </select>
-      ) : (
+      {/* The button keeps holding the cell's size while the select is overlaid on it,
+          so opening the dropdown doesn't widen the column. */}
+      <span className={`inline-swap${editing ? ' is-editing' : ''}`}>
         <button
           type="button"
           className={`inline-edit${type === 'transfer' ? ' chip-transfer' : ' inline-edit-quiet'}`}
@@ -113,10 +101,27 @@ export default function TypePicker({
           onFocus={() => setEditing(true)}
           disabled={isPending}
           title={type === 'transfer' ? 'Transfer — click to change' : 'Mark as transfer'}
+          tabIndex={editing ? -1 : undefined}
+          aria-hidden={editing || undefined}
         >
           {type === 'transfer' ? 'Transfer' : 'Regular'}
         </button>
-      )}
+        {editing && (
+          <select
+            ref={selectRef}
+            className="form-select form-select-inline"
+            value={type}
+            disabled={isPending}
+            onBlur={() => setEditing(false)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+            onChange={(e) => { setEditing(false); handleChange(e.target.value); }}
+          >
+            {/* Direction is shown by the amount's sign and color; this only converts to/from Transfer. */}
+            <option value={naturalType}>Regular</option>
+            <option value="transfer">Transfer</option>
+          </select>
+        )}
+      </span>
 
       <Modal
         open={dialogOpen}

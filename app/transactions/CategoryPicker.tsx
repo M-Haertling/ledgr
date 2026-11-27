@@ -73,24 +73,29 @@ function CategoryEditor({
 
   const current = categories.find(c => c.id === currentCategoryId);
 
-  if (!editing) {
-    return (
-      <button
-        type="button"
-        className={`inline-edit${current ? '' : ' chip-accent'}`}
-        onClick={() => setEditing(true)}
-        onFocus={() => setEditing(true)}
-        title="Change category"
-      >
-        {current ? (
-          <>
-            <CategoryDot color={current.color} />
-            {current.name}
-          </>
-        ) : 'Uncategorized'}
-      </button>
-    );
-  }
+  // The button stays rendered (hidden while editing) so it keeps holding the cell's
+  // size; the select is overlaid on it instead of replacing it, so opening the
+  // dropdown doesn't widen the column.
+  const button = (
+    <button
+      type="button"
+      className={`inline-edit${current ? '' : ' chip-accent'}`}
+      onClick={() => setEditing(true)}
+      onFocus={() => setEditing(true)}
+      title="Change category"
+      tabIndex={editing ? -1 : undefined}
+      aria-hidden={editing || undefined}
+    >
+      {current ? (
+        <>
+          <CategoryDot color={current.color} />
+          {current.name}
+        </>
+      ) : 'Uncategorized'}
+    </button>
+  );
+
+  if (!editing) return <span className="inline-swap">{button}</span>;
 
   const suggested = suggestedCategoryIds
     .map(id => categories.find(c => c.id === id))
@@ -108,33 +113,36 @@ function CategoryEditor({
   );
 
   return (
-    <select
-      ref={selectRef}
-      className="form-select form-select-inline"
-      value={currentCategoryId ?? ''}
-      onBlur={() => setEditing(false)}
-      onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
-      onChange={async (e) => {
-        const val = e.target.value;
-        setEditing(false);
-        await updateTransactionCategory(transactionId, val ? parseInt(val) : null);
-      }}
-    >
-      <option value="">Uncategorized</option>
-      {suggested.length > 0 && (
-        <optgroup label="— Suggested —">
-          {suggested.map(cat => (
-            <option key={cat.id} value={cat.id}>{cat.name}</option>
-          ))}
-        </optgroup>
-      )}
-      {grouped.map(group =>
-        group.parentName
-          ? renderGroup(group.items, group.parentName)
-          : group.items.length > 0
-            ? renderGroup(group.items, suggested.length > 0 ? '— All Categories —' : '— Ungrouped —')
-            : null
-      )}
-    </select>
+    <span className="inline-swap is-editing">
+      {button}
+      <select
+        ref={selectRef}
+        className="form-select form-select-inline"
+        value={currentCategoryId ?? ''}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(e) => { if (e.key === 'Escape') setEditing(false); }}
+        onChange={async (e) => {
+          const val = e.target.value;
+          setEditing(false);
+          await updateTransactionCategory(transactionId, val ? parseInt(val) : null);
+        }}
+      >
+        <option value="">Uncategorized</option>
+        {suggested.length > 0 && (
+          <optgroup label="— Suggested —">
+            {suggested.map(cat => (
+              <option key={cat.id} value={cat.id}>{cat.name}</option>
+            ))}
+          </optgroup>
+        )}
+        {grouped.map(group =>
+          group.parentName
+            ? renderGroup(group.items, group.parentName)
+            : group.items.length > 0
+              ? renderGroup(group.items, suggested.length > 0 ? '— All Categories —' : '— Ungrouped —')
+              : null
+        )}
+      </select>
+    </span>
   );
 }
