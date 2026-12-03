@@ -9,6 +9,16 @@ import {
   updateTransactionCategory as updateCategoryHelper,
 } from '@/lib/api/transactions';
 import { parseDateOnly } from '@/lib/utils/date';
+import {
+  setCategoryForTransactions as bulkSetCategoryHelper,
+  restoreCategories as restoreCategoriesHelper,
+  addTagToTransactions,
+  removeTagFromTransactions,
+  markAsTransfers,
+  unmarkTransfers,
+  type BulkCategoryResult,
+  type PreviousCategory,
+} from '@/lib/api/bulkTransactions';
 import { findTransferPairs as findTransferPairsHelper, linkTransferPairs as linkTransferPairsHelper } from '@/lib/api/transferMatching';
 
 export async function updateTransactionCategory(transactionId: number, categoryId: number | null) {
@@ -241,4 +251,43 @@ export async function linkTransferPairs(pairs: [number, number][]): Promise<numb
   revalidatePath('/');
   revalidatePath('/reports');
   return linked;
+}
+
+// ── Bulk actions (Transactions selection bar) ────────────────────────────────
+// Each returns what it changed so the result toast can offer Undo.
+
+export async function bulkSetCategory(ids: number[], categoryId: number | null): Promise<BulkCategoryResult> {
+  const result = await bulkSetCategoryHelper(ids, categoryId);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function restoreTransactionCategories(previous: PreviousCategory[]): Promise<number> {
+  const n = await restoreCategoriesHelper(previous);
+  revalidatePath('/transactions');
+  return n;
+}
+
+export async function bulkAddTag(ids: number[], tagId: number): Promise<{ added: number[]; alreadyTagged: number }> {
+  const result = await addTagToTransactions(ids, tagId);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function bulkRemoveTag(ids: number[], tagId: number): Promise<number> {
+  const n = await removeTagFromTransactions(ids, tagId);
+  revalidatePath('/transactions');
+  return n;
+}
+
+export async function bulkMarkAsTransfer(ids: number[]): Promise<BulkCategoryResult> {
+  const result = await markAsTransfers(ids);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function undoMarkAsTransfer(previous: PreviousCategory[]): Promise<number> {
+  const n = await unmarkTransfers(previous);
+  revalidatePath('/transactions');
+  return n;
 }

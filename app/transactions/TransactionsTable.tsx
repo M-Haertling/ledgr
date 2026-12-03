@@ -10,6 +10,8 @@ import NotePicker from './NotePicker';
 import SplitPicker from './SplitPicker';
 import TransferLinkPicker from './TransferLinkPicker';
 import ActivityPickerDialog from './ActivityPickerDialog';
+import SelectionBar from './SelectionBar';
+import { MakeRuleProvider, type RuleDialogData } from './MakeRuleContext';
 import { getTransactionSplits, type SplitItem } from '@/lib/actions/transactions';
 import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
@@ -110,6 +112,7 @@ export default function TransactionsTable({
   totalPages,
   sortCol,
   sortDir,
+  ruleData,
 }: {
   transactions: Transaction[];
   categories: Category[];
@@ -120,6 +123,8 @@ export default function TransactionsTable({
   totalPages: number;
   sortCol: string;
   sortDir: string;
+  /** Options for the rule dialog (Make a rule) and the bulk category/tag pickers. */
+  ruleData: RuleDialogData;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -228,26 +233,14 @@ export default function TransactionsTable({
   }
 
   return (
-    <>
+    <MakeRuleProvider data={ruleData}>
       {selected.size > 0 && (
-        <div className="selection-bar">
-          <span className="font-semibold">
-            {selected.size} selected <span className="text-muted text-sm">(this page)</span>
-          </span>
-          <span className="flex-1" />
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setShowActivityDialog(true)}
-          >
-            Add to activity…
-          </button>
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() => setSelected(new Set())}
-          >
-            Clear
-          </button>
-        </div>
+        <SelectionBar
+          rows={transactions.filter((tx) => selected.has(tx.id))}
+          ruleData={ruleData}
+          onAddToActivity={() => setShowActivityDialog(true)}
+          onClear={() => setSelected(new Set())}
+        />
       )}
 
       {showActivityDialog && (
@@ -345,6 +338,7 @@ export default function TransactionsTable({
                 <td className="c-category">
                   <CategoryPicker
                     transactionId={tx.id}
+                    description={tx.description}
                     currentCategoryId={tx.categoryId}
                     categories={categories}
                     suggestedCategoryIds={getSuggestions(tx.description, freqMap, tokenIndex)}
@@ -468,6 +462,6 @@ export default function TransactionsTable({
           </button>
         </div>
       )}
-    </>
+    </MakeRuleProvider>
   );
 }

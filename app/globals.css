@@ -1637,3 +1637,11 @@ label.btn { cursor: pointer; }
 /* A linked number that keeps its own color (money in/out); underlines on hover */
 .num-link { color: inherit; }
 .num-link:hover { text-decoration: underline; }
+
+/* Toast buttons (Undo, Make a rule) */
+.toast-actions { display: flex; gap: 0.25rem; flex-shrink: 0; align-items: center; }
+.toast-action {
+  padding: 0.125rem 0.5rem; border: none; border-radius: 0.25rem;
+  background: none; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.toast-action:hover { background: var(--surface-muted); }

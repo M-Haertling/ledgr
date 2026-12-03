@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
-import { transactions, categories, uploads } from '@/lib/db/schema';
+import { transactions, categories, uploads, categorizationRules } from '@/lib/db/schema';
 import { desc, asc, and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import Link from 'next/link';
@@ -118,7 +118,8 @@ export default async function TransactionsPage({
       },
     },
     where: whereClause,
-    orderBy: [orderBy],
+    // Tie-break on id so rows sharing a date (or amount) keep their order across edits and pages.
+    orderBy: [orderBy, sortDir === 'asc' ? asc(transactions.id) : desc(transactions.id)],
     limit: PAGE_SIZE,
     offset: safePage * PAGE_SIZE,
   });
@@ -137,6 +138,16 @@ export default async function TransactionsPage({
     .where(isNotNull(transactions.categoryId));
 
   const categoryOptions = buildCategoryOptions(enrichedCategories);
+  const ruleTypes = (await db.selectDistinct({ ruleType: categorizationRules.ruleType }).from(categorizationRules))
+    .map((r) => r.ruleType)
+    .filter((t): t is string => !!t)
+    .sort((a, b) => a.localeCompare(b));
+  const ruleData = {
+    categoryOptions,
+    accounts: allAccounts.map(a => ({ id: a.id, name: a.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    tags: allTags.map(t => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    ruleTypes,
+  };
 
   return (
     <div>
@@ -211,6 +222,7 @@ export default async function TransactionsPage({
         totalPages={totalPages}
         sortCol={sortCol}
         sortDir={sortDir}
+        ruleData={ruleData}
       />
     </div>
   );

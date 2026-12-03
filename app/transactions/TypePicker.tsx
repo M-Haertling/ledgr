@@ -26,6 +26,12 @@ export default function TypePicker({
   date: Date;
 }) {
   const [type, setType] = useState(currentType);
+  // Follow the server's value when it changes underneath us (a bulk action, Undo).
+  const [syncedType, setSyncedType] = useState(currentType);
+  if (currentType !== syncedType) {
+    setSyncedType(currentType);
+    setType(currentType);
+  }
   const [dialogOpen, setDialogOpen] = useState(false);
   // Reverting unlinks the pair, so it takes a second click to confirm.
   const [armed, setArmed] = useState(false);

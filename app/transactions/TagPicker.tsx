@@ -27,6 +27,13 @@ export default function TagPicker({
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [tags, setTags] = useState<AttachedTag[]>(currentTags);
+  // Follow the server's tags when they change underneath us (a bulk action, Undo).
+  const incomingKey = currentTags.map(t => t.tagId).sort((a, b) => a - b).join(',');
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
+    setTags(currentTags);
+  }
   const [knownTags, setKnownTags] = useState<Tag[]>(allTags);
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);

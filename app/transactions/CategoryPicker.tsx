@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { updateTransactionCategory } from '@/lib/actions/transactions';
 import CategoryDot from '@/app/components/CategoryDot';
 import { useAction } from '@/app/components/useAction';
+import { useToast } from '@/app/components/Toast';
+import { useMakeRule } from './MakeRuleContext';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 
@@ -25,6 +27,7 @@ function groupByParent(cats: Category[]): { parentName: string | null; items: Ca
 
 export default function CategoryPicker({
   transactionId,
+  description,
   currentCategoryId,
   categories,
   suggestedCategoryIds = [],
@@ -32,6 +35,8 @@ export default function CategoryPicker({
   isSplit = false,
 }: {
   transactionId: number;
+  /** Used to suggest a rule pattern from the change's toast. */
+  description: string;
   currentCategoryId: number | null;
   categories: Category[];
   suggestedCategoryIds?: number[];
@@ -44,6 +49,7 @@ export default function CategoryPicker({
   return (
     <CategoryEditor
       transactionId={transactionId}
+      description={description}
       currentCategoryId={currentCategoryId}
       categories={categories}
       suggestedCategoryIds={suggestedCategoryIds}
@@ -58,15 +64,19 @@ export default function CategoryPicker({
  */
 function CategoryEditor({
   transactionId,
+  description,
   currentCategoryId,
   categories,
   suggestedCategoryIds,
 }: {
   transactionId: number;
+  description: string;
   currentCategoryId: number | null;
   categories: Category[];
   suggestedCategoryIds: number[];
 }) {
+  const toast = useToast();
+  const makeRule = useMakeRule();
   const [editing, setEditing] = useState(false);
   const run = useAction();
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -129,8 +139,23 @@ function CategoryEditor({
         onChange={async (e) => {
           const val = e.target.value;
           setEditing(false);
-          await run(() => updateTransactionCategory(transactionId, val ? parseInt(val) : null), {
+          const previous = currentCategoryId;
+          const next = val ? parseInt(val) : null;
+          const result = await run(() => updateTransactionCategory(transactionId, next), {
             error: "Couldn't change the category. Nothing was changed.",
+          });
+          if (!result.ok) return;
+          const name = categories.find(c => c.id === next)?.name;
+          toast(name ? `Categorized as ${name}` : 'Category cleared', 'success', {
+            actions: [
+              {
+                label: 'Undo',
+                onClick: () => { void run(() => updateTransactionCategory(transactionId, previous), { success: 'Category change undone', error: "Couldn't undo the change." }); },
+              },
+              ...(makeRule && next != null
+                ? [{ label: 'Make a rule', onClick: () => makeRule({ description, categoryId: next }) }]
+                : []),
+            ],
           });
         }}
       >
