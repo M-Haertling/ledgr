@@ -2,7 +2,7 @@
 
 import { db } from '@/lib/db';
 import { tags, transactions, transactionTags, categoryTags } from '@/lib/db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, count, inArray } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { deleteTagWithCascade } from '@/lib/api/tags';
 
@@ -74,20 +74,58 @@ export async function attachTagToCategory(tagId: number, categoryId: number) {
     .from(transactions)
     .where(eq(transactions.categoryId, categoryId));
 
+  let tagged = 0;
   if (existing.length > 0) {
-    await db.insert(transactionTags)
+    const inserted = await db.insert(transactionTags)
       .values(existing.map(({ id }) => ({ transactionId: id, tagId })))
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ transactionId: transactionTags.transactionId });
+    tagged = inserted.length;
   }
 
   revalidatePath('/tags');
   revalidatePath('/transactions');
+  // How many transactions newly got the tag, for the confirmation toast.
+  return tagged;
 }
 
-export async function detachTagFromCategory(tagId: number, categoryId: number) {
-  await db.delete(categoryTags).where(and(
-    eq(categoryTags.tagId, tagId),
-    eq(categoryTags.categoryId, categoryId)
-  ));
+/** How many transactions in `categoryId` currently carry `tagId` (asked before unlinking). */
+export async function countTaggedInCategory(tagId: number, categoryId: number): Promise<number> {
+  const [row] = await db
+    .select({ n: count() })
+    .from(transactionTags)
+    .innerJoin(transactions, eq(transactions.id, transactionTags.transactionId))
+    .where(and(eq(transactionTags.tagId, tagId), eq(transactions.categoryId, categoryId)));
+  return Number(row?.n ?? 0);
+}
+
+/**
+ * Unlink a tag from a category. Linking tagged the category's existing
+ * transactions; with `removeFromTransactions` the tag is also taken off every
+ * transaction in that category (including any tagged by hand or by a rule —
+ * the caller asks first). Returns how many transaction tags were removed.
+ */
+export async function detachTagFromCategory(tagId: number, categoryId: number, removeFromTransactions = false) {
+  let removed = 0;
+  await db.transaction(async (tx) => {
+    await tx.delete(categoryTags).where(and(
+      eq(categoryTags.tagId, tagId),
+      eq(categoryTags.categoryId, categoryId)
+    ));
+    if (removeFromTransactions) {
+      const deleted = await tx.delete(transactionTags)
+        .where(and(
+          eq(transactionTags.tagId, tagId),
+          inArray(
+            transactionTags.transactionId,
+            tx.select({ id: transactions.id }).from(transactions).where(eq(transactions.categoryId, categoryId)),
+          ),
+        ))
+        .returning({ transactionId: transactionTags.transactionId });
+      removed = deleted.length;
+    }
+  });
   revalidatePath('/tags');
+  if (removeFromTransactions) revalidatePath('/transactions');
+  return removed;
 }

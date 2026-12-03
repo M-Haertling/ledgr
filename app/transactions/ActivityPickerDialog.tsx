@@ -10,6 +10,7 @@ import { formatRowDate } from '@/lib/utils/date';
 import { pluralize } from '@/lib/utils/text';
 import Modal from '@/app/components/Modal';
 import StatusBadge from '@/app/components/StatusBadge';
+import { useAction } from '@/app/components/useAction';
 
 type Activity = { id: number; name: string; status: string; type: string | null };
 type Update = { id: number; content: string; newStatus: string | null; date: Date };
@@ -35,6 +36,7 @@ export default function ActivityPickerDialog({
   const [updates, setUpdates] = useState<Update[] | null>(null);
   const [selectedUpdateId, setSelectedUpdateId] = useState<number | null>(null);
   const [isSaving, startSaving] = useTransition();
+  const run = useAction();
 
   // Picking (or un-picking) an activity clears its events in the handler below;
   // this only loads the chosen activity's events, ignoring a stale response.
@@ -60,12 +62,13 @@ export default function ActivityPickerDialog({
   function handleConfirm() {
     if (!activity || transactionIds.length === 0) return;
     startSaving(async () => {
-      if (selectedUpdateId) {
-        await addTransactionsToUpdate(selectedUpdateId, transactionIds);
-      } else {
-        await addTransactionsToActivity(activity.id, transactionIds);
-      }
-      onDone();
+      const result = await run(
+        () => selectedUpdateId
+          ? addTransactionsToUpdate(selectedUpdateId, transactionIds)
+          : addTransactionsToActivity(activity.id, transactionIds),
+        { success: `Added ${countLabel} to ${activity.name}`, error: `Couldn't add to ${activity.name}. Nothing was changed.` },
+      );
+      if (result.ok) onDone();
     });
   }
 

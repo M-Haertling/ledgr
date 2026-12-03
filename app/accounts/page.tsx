@@ -10,6 +10,8 @@ import EditAccountForm from './EditAccountForm';
 import { ACCOUNT_TYPES } from '@/lib/utils/accountType';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
+import ColorPicker from '@/app/components/ColorPicker';
+import { pickNextColor } from '@/lib/utils/palette';
 
 const COLUMNS: SetupColumn[] = [
   { label: 'Account' },
@@ -32,22 +34,21 @@ export default async function AccountsPage() {
         title="Accounts"
         count={allAccounts.length}
         actions={
-          <NewItemDialog label="New account" title="New account">
-            <form action={createAccount} className="dialog-form">
-              <div className="form-group">
-                <label htmlFor="name" className="form-label">Account name</label>
-                <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Main Checking" required />
-              </div>
-              <div className="form-group">
-                <label htmlFor="type" className="form-label">Account type</label>
-                <select id="type" name="type" className="form-select" required>
-                  {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-                </select>
-              </div>
-              <div className="dialog-form-actions">
-                <button type="submit" className="btn btn-primary">Add account</button>
-              </div>
-            </form>
+          <NewItemDialog label="New account" title="New account" action={createAccount} submitLabel="Add account" itemName="account">
+            <div className="form-group">
+              <label htmlFor="name" className="form-label">Account name</label>
+              <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Main Checking" required />
+            </div>
+            <div className="form-group">
+              <label htmlFor="type" className="form-label">Account type</label>
+              <select id="type" name="type" className="form-select" required>
+                {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select>
+            </div>
+            <div className="form-group">
+              <span className="form-label">Color</span>
+              <ColorPicker name="color" value={pickNextColor(allAccounts.map((a) => a.color))} />
+            </div>
           </NewItemDialog>
         }
       />

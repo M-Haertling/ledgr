@@ -2,12 +2,15 @@
 
 import { useState, useRef, useEffect } from 'react';
 import CategoryDot from '@/app/components/CategoryDot';
+import { AccountDot } from '@/app/components/AccountDot';
 
 export type MultiSelectOption = {
   id: number | string;
   name: string;
-  /** Category options pass a color (null when unset) to get a dot; others omit it. */
+  /** Category and account options pass a color (null when unset) to get a mark; others omit it. */
   color?: string | null;
+  /** Draw `color` as a square account mark instead of a round category dot. */
+  isAccount?: boolean;
   isParent?: boolean;
   indent?: boolean;
 };
@@ -73,7 +76,7 @@ export default function MultiSelect({
                   checked={value.includes(String(opt.id))}
                   onChange={() => toggle(String(opt.id))}
                 />
-                {opt.color !== undefined && <CategoryDot color={opt.color} />}
+                {opt.color !== undefined && (opt.isAccount ? <AccountDot color={opt.color} /> : <CategoryDot color={opt.color} />)}
                 {opt.name}
               </label>
             ))

@@ -8,7 +8,7 @@ type ShowToast = (message: string, kind?: ToastKind) => void;
 
 const ToastContext = createContext<ShowToast | null>(null);
 
-/** Bottom-right stack of short-lived status messages. Wrap the subtree that calls `useToast()`. */
+/** Bottom-right stack of short-lived status messages. Mounted once in the root layout; use `useToast()` or `useAction()` anywhere. */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(0);

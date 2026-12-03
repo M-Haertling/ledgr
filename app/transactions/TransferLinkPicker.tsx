@@ -6,6 +6,8 @@ import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 import DetailField from '@/app/components/DetailField';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type PairedTransaction = {
   id: number;
@@ -13,7 +15,7 @@ type PairedTransaction = {
   description: string;
   amount: string;
   isCredit: boolean;
-  account: { name: string };
+  account: { name: string; color?: string | null };
 };
 
 /**
@@ -29,7 +31,7 @@ export default function TransferLinkPicker({
   description,
   amount,
   isCredit,
-  accountName,
+  account,
 }: {
   transactionId: number;
   transferPairId: number | null;
@@ -37,11 +39,12 @@ export default function TransferLinkPicker({
   description: string;
   amount: string;
   isCredit: boolean;
-  accountName: string;
+  account: { name: string; color: string | null };
 }) {
   const [pairDialogOpen, setPairDialogOpen] = useState(false);
   const [pairTransaction, setPairTransaction] = useState<PairedTransaction | null>(null);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   // Unlinked transfer: reserve the slot so note/tag stay aligned with other rows.
   if (!transferPairId) {
@@ -50,16 +53,14 @@ export default function TransferLinkPicker({
 
   const handleViewPair = () => {
     startTransition(async () => {
-      try {
+      const result = await run(async () => {
         const response = await fetch(`/api/transactions/${transferPairId}`);
-        if (response.ok) {
-          const data = await response.json();
-          setPairTransaction(data);
-          setPairDialogOpen(true);
-        }
-      } catch (error) {
-        console.error('Failed to fetch paired transaction:', error);
-      }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()) as PairedTransaction;
+      }, { error: "Couldn't load the linked transaction." });
+      if (!result.ok) return;
+      setPairTransaction(result.value);
+      setPairDialogOpen(true);
     });
   };
 
@@ -89,7 +90,7 @@ export default function TransferLinkPicker({
           <div className="detail-grid">
             <TransferLegPanel
               heading="Current"
-              leg={{ id: transactionId, date, description, amount, isCredit, account: { name: accountName } }}
+              leg={{ id: transactionId, date, description, amount, isCredit, account }}
             />
             <TransferLegPanel heading="Paired" leg={pairTransaction} />
           </div>
@@ -109,7 +110,7 @@ function TransferLegPanel({ heading, leg }: { heading: string; leg: PairedTransa
       <DetailField label="Amount">
         <TxAmount amount={leg.amount} isCredit={leg.isCredit} type="transfer" /> {leg.isCredit ? 'in' : 'out'}
       </DetailField>
-      <DetailField label="Account">{leg.account.name}</DetailField>
+      <DetailField label="Account"><AccountName account={leg.account} /></DetailField>
       <DetailField label="ID"><code className="text-muted">#{leg.id}</code></DetailField>
     </div>
   );

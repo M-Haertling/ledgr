@@ -1,7 +1,9 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
+import { useAction } from '@/app/components/useAction';
 import Icon from '@/app/components/Icon';
 
 type Tag = { id: number; name: string };
@@ -24,15 +26,18 @@ export default function EditTagForm({
   children: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
+  const run = useAction();
 
   if (editing) {
     return (
       <tr>
         <td colSpan={columnCount} className="setup-edit-cell">
           <form
-            action={async (formData) => {
-              await updateAction(formData);
-              setEditing(false);
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const result = await run(() => updateAction(formData), { error: "Couldn't save the tag. Nothing was changed." });
+              if (result.ok) setEditing(false);
             }}
             className="inline-edit-form"
           >
@@ -51,7 +56,11 @@ export default function EditTagForm({
     <tr>
       <td><div className="setup-name">#{tag.name}</div></td>
       <td className="wrap">{children}</td>
-      <td className="num">{transactionCount === 0 ? <span className="text-muted">—</span> : transactionCount.toLocaleString()}</td>
+      <td className="num">
+        {transactionCount === 0
+          ? <span className="text-muted">—</span>
+          : <Link href={`/transactions?tagIds=${tag.id}`} title={`View transactions tagged #${tag.name}`}>{transactionCount.toLocaleString()}</Link>}
+      </td>
       <td>
         <div className="row-actions">
           <button

@@ -15,6 +15,8 @@ import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
 import TxAmount from '@/app/components/TxAmount';
 import CategoryDot from '@/app/components/CategoryDot';
+import { useToast } from '@/app/components/Toast';
+import AccountName from '@/app/components/AccountDot';
 
 function normalizeDesc(desc: string): string {
   return desc
@@ -69,10 +71,6 @@ function getSuggestions(
     .map(([id]) => id);
 }
 
-const ACCOUNT_COLORS = ['#2563eb', '#059669', '#d97706', '#9333ea', '#db2777', '#0891b2', '#65a30d', '#ea580c'];
-/** Stable per-account dot color so accounts are tellable apart at a glance. */
-const accountColor = (id: number) => ACCOUNT_COLORS[id % ACCOUNT_COLORS.length];
-
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 type Activity = { id: number; name: string; status: string; type: string | null };
 type Transaction = {
@@ -89,7 +87,7 @@ type Transaction = {
   notes: string | null;
   isSplit: boolean;
   parentTransactionId: number | null;
-  account: { id: number; name: string };
+  account: { id: number; name: string; color: string | null };
   category: { id: number; name: string; color: string | null } | null;
   transactionTags: { tagId: number; tag: { id: number; name: string } }[];
   splitChildren?: { id: number }[];
@@ -125,6 +123,7 @@ export default function TransactionsTable({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const toast = useToast();
 
   // Entry Date is rarely useful, so it's hidden unless asked for (remembered per browser).
   const [showEntryDate, setShowEntryDate] = useState(false);
@@ -157,9 +156,12 @@ export default function TransactionsTable({
       } else {
         next.add(txId);
         if (!splitsCache[txId]) {
-          getTransactionSplits(txId).then((items) =>
-            setSplitsCache((c) => ({ ...c, [txId]: items }))
-          );
+          getTransactionSplits(txId)
+            .then((items) => setSplitsCache((c) => ({ ...c, [txId]: items })))
+            .catch(() => {
+              toast("Couldn't load the line items.", 'error');
+              setExpanded((s) => { const n = new Set(s); n.delete(txId); return n; });
+            });
         }
       }
       return next;
@@ -338,10 +340,7 @@ export default function TransactionsTable({
                   )}
                 </td>
                 <td className="c-account">
-                  <span className="account-chip" title={tx.account.name}>
-                    <span className="color-dot" style={{ backgroundColor: accountColor(tx.account.id) }} />
-                    <span>{tx.account.name}</span>
-                  </span>
+                  <AccountName account={tx.account} />
                 </td>
                 <td className="c-category">
                   <CategoryPicker
@@ -390,7 +389,7 @@ export default function TransactionsTable({
                         description={tx.description}
                         amount={tx.amount}
                         isCredit={tx.isCredit}
-                        accountName={tx.account.name}
+                        account={tx.account}
                       />
                     ) : (
                       <SplitPicker

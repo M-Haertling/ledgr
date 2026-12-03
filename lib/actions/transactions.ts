@@ -51,7 +51,7 @@ export type TransferCandidate = {
   description: string;
   amount: string;
   isCredit: boolean;
-  account: { id: number; name: string };
+  account: { id: number; name: string; color: string | null };
 };
 
 export async function findTransferCandidates(transactionId: number): Promise<TransferCandidate[]> {
@@ -84,7 +84,7 @@ export async function findTransferCandidates(transactionId: number): Promise<Tra
       description: c.description,
       amount: c.amount,
       isCredit: c.isCredit,
-      account: { id: c.account.id, name: c.account.name },
+      account: { id: c.account.id, name: c.account.name, color: c.account.color },
     }));
 }
 

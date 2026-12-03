@@ -33,7 +33,7 @@ export const tableExports: TableExport[] = [
   {
     key: 'accounts',
     rows: async () => (await db.query.accounts.findMany()).map(r => ({
-      id: r.id, name: r.name, type: r.type, created_at: r.createdAt.toISOString(),
+      id: r.id, name: r.name, type: r.type, color: r.color, created_at: r.createdAt.toISOString(),
     })),
   },
   {

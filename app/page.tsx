@@ -8,6 +8,7 @@ import { pluralize } from '@/lib/utils/text';
 import StatusBadge from '@/app/components/StatusBadge';
 import TxAmount from '@/app/components/TxAmount';
 import CategoryDot from '@/app/components/CategoryDot';
+import AccountName, { AccountDot } from '@/app/components/AccountDot';
 import { formatLongDate, formatRowDate, formatMonth, formatMonthYear } from '@/lib/utils/date';
 import {
   findStaleAccounts,
@@ -149,7 +150,7 @@ export default async function Home() {
             <ul className="account-net-list">
               {accountSummaries.map((a) => (
                 <li key={a.id}>
-                  <Link href={`/transactions?accountIds=${a.id}`}>{a.name}</Link>
+                  <Link href={`/transactions?accountIds=${a.id}`} className="category-label"><AccountDot color={a.color} />{a.name}</Link>
                   <span className={`${moneyClass(a.net >= 0)} font-semibold`}>
                     {formatMoney(a.net, { signed: true })}
                   </span>
@@ -184,7 +185,7 @@ export default async function Home() {
                   <tr key={t.id}>
                     <td className="c-date text-muted">{formatRowDate(t.date)}</td>
                     <td className="c-desc"><div className="c-desc-text">{t.description}</div></td>
-                    <td className="c-account text-muted">{t.account.name}</td>
+                    <td className="c-account"><AccountName account={t.account} /></td>
                     <td className="c-category">
                       {t.category
                         ? <span className="category-label"><CategoryDot color={t.category.color} />{t.category.name}</span>

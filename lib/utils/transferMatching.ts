@@ -7,6 +7,8 @@ export type TransferMatchRow = {
   id: number;
   accountId: number;
   accountName: string;
+  /** The account's dot color; null = neutral. */
+  accountColor?: string | null;
   date: Date;
   description: string;
   /** Unsigned magnitude, as stored. */

@@ -3,6 +3,7 @@
 import { useTransition, useRef, useState } from 'react';
 import { addActivityUpdate } from '@/lib/actions/activities';
 import StatusChangeSelect from './StatusChangeSelect';
+import { useAction } from '@/app/components/useAction';
 
 /**
  * Add an update at the top of the timeline. Collapsed it is one line ("Add an
@@ -12,12 +13,14 @@ import StatusChangeSelect from './StatusChangeSelect';
 export default function AddUpdateForm({ activityId }: { activityId: number }) {
   const today = new Date().toISOString().split('T')[0];
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
   const [expanded, setExpanded] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
   function handleSubmit(formData: FormData) {
     startTransition(async () => {
-      await addActivityUpdate(activityId, formData);
+      const result = await run(() => addActivityUpdate(activityId, formData), { error: "Couldn't add the update. Nothing was changed." });
+      if (!result.ok) return;
       formRef.current?.reset();
       // Reset date to today after clearing
       const dateInput = formRef.current?.querySelector<HTMLInputElement>('input[name="date"]');
@@ -27,7 +30,7 @@ export default function AddUpdateForm({ activityId }: { activityId: number }) {
   }
 
   return (
-    <form ref={formRef} action={handleSubmit} className={`add-update${expanded ? ' is-expanded' : ''}`}>
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); handleSubmit(new FormData(e.currentTarget)); }} className={`add-update${expanded ? ' is-expanded' : ''}`}>
       <label className="sr-only" htmlFor="add-update-content">Update content</label>
       <textarea
         id="add-update-content"

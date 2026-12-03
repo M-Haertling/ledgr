@@ -40,16 +40,11 @@ export default async function TagsPage() {
         title="Tags"
         count={allTags.length}
         actions={
-          <NewItemDialog label="New tag" title="New tag">
-            <form action={createTag} className="dialog-form">
-              <div className="form-group">
-                <label htmlFor="name" className="form-label">Tag name</label>
-                <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Personal, Business, Vacation" required />
-              </div>
-              <div className="dialog-form-actions">
-                <button type="submit" className="btn btn-primary">Add tag</button>
-              </div>
-            </form>
+          <NewItemDialog label="New tag" title="New tag" action={createTag} submitLabel="Add tag" itemName="tag">
+            <div className="form-group">
+              <label htmlFor="name" className="form-label">Tag name</label>
+              <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Personal, Business, Vacation" required />
+            </div>
           </NewItemDialog>
         }
       />
@@ -72,6 +67,7 @@ export default async function TagsPage() {
               >
                 <CategoryTagManager
                   tagId={tag.id}
+                  tagName={tag.name}
                   allCategories={allCategories}
                   linkedCategoryIds={tagCategoryMap.get(tag.id) ?? []}
                 />

@@ -6,6 +6,7 @@ export type UploadSummary = {
   id: number;
   accountId: number;
   accountName: string;
+  accountColor: string | null;
   fileName: string | null;
   templateName: string | null;
   isLegacy: boolean;
@@ -44,6 +45,7 @@ export async function listUploads(
       id: uploads.id,
       accountId: uploads.accountId,
       accountName: accounts.name,
+      accountColor: accounts.color,
       fileName: uploads.fileName,
       templateName: uploads.templateName,
       isLegacy: uploads.isLegacy,
@@ -67,7 +69,7 @@ export async function listUploads(
     .from(uploads)
     .innerJoin(accounts, eq(accounts.id, uploads.accountId))
     .leftJoin(t, and(eq(t.uploadId, uploads.id), isNull(t.parentTransactionId)))
-    .groupBy(uploads.id, accounts.name)
+    .groupBy(uploads.id, accounts.name, accounts.color)
     .orderBy(desc(uploads.createdAt), desc(uploads.id))
     .limit(limit ?? Number.MAX_SAFE_INTEGER)
     .offset(offset);

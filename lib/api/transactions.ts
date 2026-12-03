@@ -24,7 +24,7 @@ export type TransactionWithRelations = {
   createdAt: Date;
   parentTransactionId?: number | null;
   isSplit?: boolean;
-  account?: { id: number; name: string } | null;
+  account?: { id: number; name: string; color?: string | null } | null;
   category?: { id: number; name: string; color: string | null } | null;
   transactionTags?: TransactionTagRow[];
   splitParent?: { transactionTags?: TransactionTagRow[] } | null;
@@ -45,7 +45,7 @@ export function mapTransaction(tx: TransactionWithRelations) {
   return {
     id: tx.id,
     accountId: tx.accountId,
-    account: tx.account ? { id: tx.account.id, name: tx.account.name } : null,
+    account: tx.account ? { id: tx.account.id, name: tx.account.name, color: tx.account.color ?? null } : null,
     date: tx.date,
     description: tx.description,
     amount: tx.amount,

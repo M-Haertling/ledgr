@@ -4,11 +4,13 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
-import { ToastProvider, useToast } from '@/app/components/Toast';
+import { useToast } from '@/app/components/Toast';
 import { applyRulesToAll, applyRulesToUncategorized, deleteRule, runRule } from '@/lib/actions/rules';
-import CategorySelectOptions from './CategorySelectOptions';
 import RuleDialog, { EMPTY_RULE, type CategoryOption, type NamedOption, type RuleDraft } from './RuleDialog';
 import CategoryDot from '@/app/components/CategoryDot';
+import MultiSelect from '@/app/components/MultiSelect';
+import FilterBar from '@/app/components/FilterBar';
+import AccountName from '@/app/components/AccountDot';
 import PageHeader from '@/app/components/PageHeader';
 import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 import { pluralize } from '@/lib/utils/text';
@@ -21,7 +23,7 @@ export type RuleRow = {
   categoryId: number | null;
   accountId: number | null;
   category: { name: string; color: string | null } | null;
-  account: { name: string } | null;
+  account: { name: string; color: string | null } | null;
   tags: NamedOption[];
   /** Transactions this rule matches right now. */
   matchCount: number;
@@ -47,21 +49,13 @@ const COLUMNS: SetupColumn[] = [
   { label: 'Actions', width: '8rem', srOnly: true },
 ];
 
-export default function RulesClient(props: Props) {
-  return (
-    <ToastProvider>
-      <RulesView {...props} />
-    </ToastProvider>
-  );
-}
-
-function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props) {
+export default function RulesClient({ rules, categoryOptions, accounts, tags, ruleTypes }: Props) {
   const router = useRouter();
   const toast = useToast();
 
   const [search, setSearch] = useState('');
-  const [groupFilter, setGroupFilter] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
+  const [ruleSetFilter, setRuleSetFilter] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string[]>([]);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
   // `dialogKey` remounts the dialog so every open starts from fresh state.
@@ -71,14 +65,26 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
   const [busyRuleId, setBusyRuleId] = useState<number | null>(null);
   const [isApplying, startApplying] = useTransition();
 
-  const hasFilters = !!(search || groupFilter || categoryFilter);
+  const hasFilters = !!search || ruleSetFilter.length > 0 || categoryFilter.length > 0;
+
+  // Picking a group also matches its categories (options list each group's children right after it).
+  const categoryMatch = useMemo(() => {
+    const ids = new Set(categoryFilter);
+    let group: string | null = null;
+    for (const o of categoryOptions) {
+      if (o.isParent) group = String(o.id);
+      else if (!o.indent) group = null;
+      else if (group && categoryFilter.includes(group)) ids.add(String(o.id));
+    }
+    return ids;
+  }, [categoryFilter, categoryOptions]);
 
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = rules.filter(r =>
       (!q || r.pattern.toLowerCase().includes(q)) &&
-      (!groupFilter || (groupFilter === NO_GROUP ? !r.ruleType : r.ruleType === groupFilter)) &&
-      (!categoryFilter || String(r.categoryId) === categoryFilter),
+      (ruleSetFilter.length === 0 || ruleSetFilter.includes(r.ruleType || NO_GROUP)) &&
+      (categoryMatch.size === 0 || categoryMatch.has(String(r.categoryId))),
     );
     const byGroup = new Map<string, RuleRow[]>();
     for (const r of filtered) {
@@ -87,7 +93,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
     }
     // Named groups alphabetically, ungrouped last.
     return [...byGroup.entries()].sort(([a], [b]) => (!a ? 1 : !b ? -1 : a.localeCompare(b)));
-  }, [rules, search, groupFilter, categoryFilter]);
+  }, [rules, search, ruleSetFilter, categoryMatch]);
 
   const toggleGroup = (key: string) =>
     setCollapsed(prev => {
@@ -176,34 +182,19 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
         }
       />
 
-      <div className="filter-bar">
-        <input
-          type="search"
-          className="form-input filter-search"
-          placeholder="Search patterns…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          aria-label="Search patterns"
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search patterns…', label: 'Search patterns' }}
+        hasFilters={hasFilters}
+        onClear={() => { setSearch(''); setRuleSetFilter([]); setCategoryFilter([]); }}
+      >
+        <MultiSelect
+          label="Rule sets"
+          options={[...ruleTypes.map(t => ({ id: t, name: t })), { id: NO_GROUP, name: 'No rule set' }]}
+          value={ruleSetFilter}
+          onChange={setRuleSetFilter}
         />
-        <select className="form-select" value={groupFilter} onChange={e => setGroupFilter(e.target.value)} aria-label="Rule set">
-          <option value="">All rule sets</option>
-          {ruleTypes.map(t => <option key={t} value={t}>{t}</option>)}
-          <option value={NO_GROUP}>No rule set</option>
-        </select>
-        <select className="form-select" value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)} aria-label="Category">
-          <option value="">All categories</option>
-          <CategorySelectOptions options={categoryOptions} />
-        </select>
-        {hasFilters && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => { setSearch(''); setGroupFilter(''); setCategoryFilter(''); }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+        <MultiSelect label="Categories" options={categoryOptions} value={categoryFilter} onChange={setCategoryFilter} />
+      </FilterBar>
 
       {rules.length === 0 ? (
         <div className="card empty-state">
@@ -262,7 +253,7 @@ function RulesView({ rules, categoryOptions, accounts, tags, ruleTypes }: Props)
                         </td>
                         <td>
                           {r.account
-                            ? <span className="rules-ellipsis" title={`Only for ${r.account.name}`}>{r.account.name}</span>
+                            ? <AccountName account={r.account} />
                             : <span className="text-muted">All accounts</span>}
                         </td>
                         <td className="num">

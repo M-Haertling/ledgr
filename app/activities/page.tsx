@@ -55,13 +55,8 @@ export default async function ActivitiesPage() {
         title="Activities"
         count={activityRows.length}
         actions={
-          <NewItemDialog label="New activity" title="New activity" width={520}>
-            <form action={createActivity} className="dialog-form">
-              <ActivityFields idPrefix="new-activity" />
-              <div className="dialog-form-actions">
-                <button type="submit" className="btn btn-primary">Add activity</button>
-              </div>
-            </form>
+          <NewItemDialog label="New activity" title="New activity" width={520} action={createActivity} submitLabel="Add activity" itemName="activity">
+            <ActivityFields idPrefix="new-activity" />
           </NewItemDialog>
         }
       />

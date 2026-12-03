@@ -5,6 +5,8 @@ import { linkTransaction, unlinkTransaction, getTransactionsForPicker } from '@/
 import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type Transaction = {
   id: number;
@@ -13,7 +15,7 @@ type Transaction = {
   amount: string;
   isCredit: boolean;
   type?: string | null;
-  account: { name: string };
+  account: { name: string; color: string | null };
 };
 
 /** Modal with live search to link/unlink transactions to one activity update. */
@@ -30,30 +32,32 @@ export default function TransactionPicker({
   const [results, setResults] = useState<Transaction[]>([]);
   const [linked, setLinked] = useState<Set<number>>(new Set(linkedIds));
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
   // True until the first search (run on open) returns; typing sets it again.
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
-      const txs = await getTransactionsForPicker(search);
-      setResults(txs as Transaction[]);
+      const result = await run(() => getTransactionsForPicker(search), { error: "Couldn't search transactions." });
+      if (result.ok) setResults(result.value as Transaction[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, run]);
 
   function toggle(transactionId: number) {
     startTransition(async () => {
       if (linked.has(transactionId)) {
-        await unlinkTransaction(updateId, transactionId);
+        const result = await run(() => unlinkTransaction(updateId, transactionId), { error: "Couldn't unlink the transaction." });
+        if (!result.ok) return;
         setLinked((prev) => {
           const next = new Set(prev);
           next.delete(transactionId);
           return next;
         });
       } else {
-        await linkTransaction(updateId, transactionId);
-        setLinked((prev) => new Set(prev).add(transactionId));
+        const result = await run(() => linkTransaction(updateId, transactionId), { error: "Couldn't link the transaction." });
+        if (result.ok) setLinked((prev) => new Set(prev).add(transactionId));
       }
     });
   }
@@ -92,7 +96,7 @@ export default function TransactionPicker({
                 <span className="pick-check">{isLinked ? '✓' : '+'}</span>
                 <span className="pick-date">{formatRowDate(tx.date)}</span>
                 <span className="pick-main">{tx.description}</span>
-                <span className="pick-meta">{tx.account.name}</span>
+                <AccountName account={tx.account} className="pick-meta" />
                 <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} className="pick-amount" />
               </button>
             );

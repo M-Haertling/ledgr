@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import Modal from '@/app/components/Modal';
 import { addTransaction } from '@/lib/actions/transactions';
+import { useAction } from '@/app/components/useAction';
 
 type Account = { id: number; name: string };
 type Category = { id: number; name: string; color: string | null };
@@ -16,6 +17,7 @@ export default function AddTransactionDialog({
 }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const [accountId, setAccountId] = useState(accounts[0]?.id.toString() || '');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
@@ -41,7 +43,7 @@ export default function AddTransactionDialog({
     if (!accountId || !date || !description || isNaN(amountNum) || amountNum <= 0) return;
 
     startTransition(async () => {
-      await addTransaction({
+      const result = await run(() => addTransaction({
         accountId: parseInt(accountId),
         date,
         description,
@@ -49,7 +51,8 @@ export default function AddTransactionDialog({
         isCredit,
         categoryId: categoryId ? parseInt(categoryId) : null,
         notes: notes || null,
-      });
+      }), { success: 'Added transaction', error: "Couldn't add the transaction. Check the fields and try again." });
+      if (!result.ok) return;
       reset();
       setOpen(false);
     });

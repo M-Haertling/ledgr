@@ -11,7 +11,7 @@ export default async function AutomationPage() {
   const allRules = await db.query.categorizationRules.findMany({
     with: {
       category: { columns: { name: true, color: true } },
-      account: { columns: { name: true } },
+      account: { columns: { name: true, color: true } },
       ruleTags: { with: { tag: { columns: { id: true, name: true } } } },
     },
     orderBy: [desc(categorizationRules.priority), asc(categorizationRules.id)],

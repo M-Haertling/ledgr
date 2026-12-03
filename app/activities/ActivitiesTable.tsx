@@ -8,6 +8,7 @@ import Icon from '@/app/components/Icon';
 import { formatRowDate } from '@/lib/utils/date';
 import BudgetBar from '@/app/components/BudgetBar';
 import MultiSelect from '@/app/components/MultiSelect';
+import FilterBar from '@/app/components/FilterBar';
 import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 import StatusBadge from '@/app/components/StatusBadge';
 import { ACTIVITY_STATUSES } from '@/lib/utils/activityStatus';
@@ -109,27 +110,14 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
 
   return (
     <div>
-      <div className="filter-bar">
-        <input
-          type="search"
-          className="form-input filter-search"
-          placeholder="Search name or description…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          aria-label="Search activities"
-        />
+      <FilterBar
+        search={{ value: search, onChange: setSearch, placeholder: 'Search name or description…', label: 'Search activities' }}
+        hasFilters={hasFilters}
+        onClear={() => { setSearch(''); setStatusFilter([]); setTypeFilter([]); }}
+      >
         <MultiSelect label="Status" options={STATUS_OPTIONS} value={statusFilter} onChange={setStatusFilter} />
         <MultiSelect label="Type" options={typeOptions} value={typeFilter} onChange={setTypeFilter} />
-        {hasFilters && (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => { setSearch(''); setStatusFilter([]); setTypeFilter([]); }}
-          >
-            Clear
-          </button>
-        )}
-      </div>
+      </FilterBar>
 
       {activities.length === 0 ? (
         <div className="card empty-state"><p>No activities yet. Use “+ New activity” to start one.</p></div>

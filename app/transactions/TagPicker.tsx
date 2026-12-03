@@ -2,6 +2,7 @@
 
 import Icon from '@/app/components/Icon';
 import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
 import { useState } from 'react';
 import { attachTag, detachTag, createTagDirect } from '@/lib/actions/tags';
 
@@ -29,6 +30,7 @@ export default function TagPicker({
   const [knownTags, setKnownTags] = useState<Tag[]>(allTags);
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
+  const run = useAction();
 
   // Inherited tags already applied directly would render twice.
   const inheritedOnly = inheritedTags.filter(
@@ -48,38 +50,37 @@ export default function TagPicker({
 
   const handleAttach = async (tag: Tag) => {
     setPending(true);
-    try {
-      await attachTag(transactionId, tag.id);
+    const result = await run(() => attachTag(transactionId, tag.id), { error: `Couldn't add #${tag.name}.` });
+    if (result.ok) {
       setTags(prev => [...prev, { tagId: tag.id, tag }]);
       setSearch('');
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
 
   const handleDetach = async (tagId: number) => {
     setPending(true);
-    try {
-      await detachTag(transactionId, tagId);
-      setTags(prev => prev.filter(ct => ct.tagId !== tagId));
-    } finally {
-      setPending(false);
-    }
+    const result = await run(() => detachTag(transactionId, tagId), { error: "Couldn't remove the tag." });
+    if (result.ok) setTags(prev => prev.filter(ct => ct.tagId !== tagId));
+    setPending(false);
   };
 
   const handleCreate = async () => {
     const name = search.trim();
     if (!name) return;
     setPending(true);
-    try {
+    const result = await run(async () => {
       const tag = await createTagDirect(name);
       await attachTag(transactionId, tag.id);
+      return tag;
+    }, { error: `Couldn't create #${name}.` });
+    if (result.ok) {
+      const tag = result.value;
       setKnownTags(prev => [...prev, tag]);
       setTags(prev => [...prev, { tagId: tag.id, tag }]);
       setSearch('');
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
 
   return (

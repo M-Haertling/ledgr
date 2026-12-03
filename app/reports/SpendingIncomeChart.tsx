@@ -10,6 +10,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { useRouter } from 'next/navigation';
 import { monthLabelRange } from '@/lib/utils/date';
 import { AXIS_TICK, GRID_STROKE, TOOLTIP_PROPS, moneyTick } from './chartTheme';
 
@@ -26,6 +27,7 @@ export default function SpendingIncomeChart({
   categoryIds?: string;
   tagIds?: string;
 }) {
+  const router = useRouter();
   if (data.length === 0) {
     return <p className="empty-state">No data for this period.</p>;
   }
@@ -38,7 +40,7 @@ export default function SpendingIncomeChart({
     if (accountIds) p.set('accountIds', accountIds);
     if (categoryIds) p.set('categoryIds', categoryIds);
     if (tagIds) p.set('tagIds', tagIds);
-    window.open(`/transactions?${p}`, '_blank');
+    router.push(`/transactions?${p}`);
   };
 
   return (

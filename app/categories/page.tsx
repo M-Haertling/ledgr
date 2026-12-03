@@ -6,7 +6,7 @@ import { createCategory } from '@/lib/actions/categories';
 import { asc } from 'drizzle-orm';
 import CategoriesTable from './CategoriesTable';
 import { getCategoryUsage } from '@/lib/api/usage';
-import AddCategoryForm from './AddCategoryForm';
+import CategoryFields from './CategoryFields';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
 
@@ -30,12 +30,8 @@ export default async function CategoriesPage() {
         title="Categories"
         count={allCategories.length}
         actions={
-          <NewItemDialog label="New category" title="New category" width={520}>
-            <AddCategoryForm
-              createAction={createCategory}
-              usedColors={usedColors}
-              parentOptions={parentOptions}
-            />
+          <NewItemDialog label="New category" title="New category" width={520} action={createCategory} submitLabel="Add category" itemName="category">
+            <CategoryFields usedColors={usedColors} parentOptions={parentOptions} />
           </NewItemDialog>
         }
       />

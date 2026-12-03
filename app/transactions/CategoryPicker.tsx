@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { updateTransactionCategory } from '@/lib/actions/transactions';
 import CategoryDot from '@/app/components/CategoryDot';
+import { useAction } from '@/app/components/useAction';
 
 type Category = { id: number; name: string; color: string | null; parentId?: number | null; parentName?: string | null };
 
@@ -50,7 +51,11 @@ export default function CategoryPicker({
   );
 }
 
-/** Plain text (or an accent "Uncategorized" chip) that turns into a dropdown on click or focus. */
+/**
+ * Plain text (or an accent "Uncategorized" chip) that turns into a dropdown when
+ * clicked (Enter/Space too — it's a button). Not on focus, so tabbing through the
+ * table doesn't open a dropdown on every row.
+ */
 function CategoryEditor({
   transactionId,
   currentCategoryId,
@@ -63,6 +68,7 @@ function CategoryEditor({
   suggestedCategoryIds: number[];
 }) {
   const [editing, setEditing] = useState(false);
+  const run = useAction();
   const selectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
@@ -81,7 +87,6 @@ function CategoryEditor({
       type="button"
       className={`inline-edit${current ? '' : ' chip-accent'}`}
       onClick={() => setEditing(true)}
-      onFocus={() => setEditing(true)}
       title="Change category"
       tabIndex={editing ? -1 : undefined}
       aria-hidden={editing || undefined}
@@ -124,7 +129,9 @@ function CategoryEditor({
         onChange={async (e) => {
           const val = e.target.value;
           setEditing(false);
-          await updateTransactionCategory(transactionId, val ? parseInt(val) : null);
+          await run(() => updateTransactionCategory(transactionId, val ? parseInt(val) : null), {
+            error: "Couldn't change the category. Nothing was changed.",
+          });
         }}
       >
         <option value="">Uncategorized</option>

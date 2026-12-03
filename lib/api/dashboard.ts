@@ -93,6 +93,7 @@ export type AccountSummary = {
   id: number;
   name: string;
   type: string;
+  color: string | null;
   transactionCount: number;
   /** Credits − debits over imported transactions (not a bank balance). */
   net: number;
@@ -106,6 +107,7 @@ export async function getAccountSummaries(): Promise<AccountSummary[]> {
       id: accounts.id,
       name: accounts.name,
       type: accounts.type,
+      color: accounts.color,
       transactionCount: sql<number>`COUNT(${transactions.id}) FILTER (WHERE ${transactions.parentTransactionId} IS NULL)`,
       net: sql<string>`COALESCE(SUM(CASE WHEN ${transactions.isSplit} THEN 0 WHEN ${transactions.isCredit} THEN CAST(${transactions.amount} AS NUMERIC) ELSE -CAST(${transactions.amount} AS NUMERIC) END), 0)`,
       lastEntry: max(transactions.createdAt),
@@ -125,6 +127,7 @@ export async function getAccountSummaries(): Promise<AccountSummary[]> {
     id: r.id,
     name: r.name,
     type: r.type,
+    color: r.color,
     transactionCount: Number(r.transactionCount),
     net: Number(r.net) || 0,
     lastImport: lastUpload.get(r.id) ?? r.lastEntry ?? null,

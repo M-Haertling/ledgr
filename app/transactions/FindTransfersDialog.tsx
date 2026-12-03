@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from 'react';
 import Modal from '@/app/components/Modal';
+import AccountName from '@/app/components/AccountDot';
 import TxAmount from '@/app/components/TxAmount';
 import { formatRowDate } from '@/lib/utils/date';
 import { findTransferPairs, linkTransferPairs } from '@/lib/actions/transactions';
@@ -14,7 +15,7 @@ const pairKey = (outId: number, inId: number) => `${outId}:${inId}`;
 function Leg({ row, label }: { row: TransferMatchRow; label: string }) {
   return (
     <div className="transfer-leg">
-      <div className="transfer-leg-label">{label} · {row.accountName}</div>
+      <div className="transfer-leg-label">{label} · <AccountName account={{ name: row.accountName, color: row.accountColor }} /></div>
       <div className="transfer-leg-desc" title={row.description}>{row.description}</div>
       <div className="transfer-leg-meta">{formatRowDate(row.date)}</div>
     </div>
@@ -137,7 +138,7 @@ export default function FindTransfersDialog({
               <li key={row.id}>
                 <span className="transfer-leg-meta">{formatRowDate(row.date)}</span>
                 <span className="transfer-leg-desc" title={row.description}>{row.description}</span>
-                <span className="transfer-leg-meta">{row.accountName}</span>
+                <AccountName account={{ name: row.accountName, color: row.accountColor }} className="transfer-leg-meta" />
                 <TxAmount amount={row.amount} isCredit={row.isCredit} type="transfer" />
                 <span className="transfer-leg-meta">{row.isCredit ? 'in' : 'out'}</span>
               </li>
@@ -159,7 +160,7 @@ export default function FindTransfersDialog({
               <li key={row.id}>
                 <span className="transfer-leg-meta">{formatRowDate(row.date)}</span>
                 <span className="transfer-leg-desc" title={row.description}>{row.description}</span>
-                <span className="transfer-leg-meta">{row.accountName}</span>
+                <AccountName account={{ name: row.accountName, color: row.accountColor }} className="transfer-leg-meta" />
                 <TxAmount amount={row.amount} isCredit={row.isCredit} />
                 <span className="transfer-leg-meta">{pluralize(candidates, 'match', 'matches')}</span>
               </li>

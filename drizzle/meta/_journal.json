@@ -141,6 +141,13 @@
       "when": 1776908969728,
       "tag": "0019_rename_todo_status",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1776995369728,
+      "tag": "0020_account_color",
+      "breakpoints": true
     }
   ]
 }

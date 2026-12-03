@@ -11,6 +11,8 @@ import {
 import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 export default function TypePicker({
   transactionId,
@@ -29,6 +31,7 @@ export default function TypePicker({
   const [armed, setArmed] = useState(false);
   const [candidates, setCandidates] = useState<TransferCandidate[]>([]);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const naturalType = isCredit ? 'credit' : 'debit';
 
@@ -50,22 +53,24 @@ export default function TypePicker({
 
     if (newType === 'transfer') {
       startTransition(async () => {
-        const results = await findTransferCandidates(transactionId);
-        setCandidates(results);
+        const result = await run(() => findTransferCandidates(transactionId), { error: "Couldn't look for the other side of this transfer." });
+        if (!result.ok) return;
+        setCandidates(result.value);
         setDialogOpen(true);
       });
     } else if (type === 'transfer') {
       // Reverting from transfer
       startTransition(async () => {
-        await revertTransactionFromTransfer(transactionId);
-        setType(naturalType);
+        const result = await run(() => revertTransactionFromTransfer(transactionId), { error: "Couldn't make it a regular transaction." });
+        if (result.ok) setType(naturalType);
       });
     }
   };
 
   const handleLinkCandidate = (candidateId: number) => {
     startTransition(async () => {
-      await linkTransferPair(transactionId, candidateId);
+      const result = await run(() => linkTransferPair(transactionId, candidateId), { success: 'Linked the transfer pair', error: "Couldn't link the pair. Nothing was changed." });
+      if (!result.ok) return;
       setType('transfer');
       setDialogOpen(false);
     });
@@ -73,7 +78,8 @@ export default function TypePicker({
 
   const handleConvertWithoutLink = () => {
     startTransition(async () => {
-      await setTransactionAsTransfer(transactionId);
+      const result = await run(() => setTransactionAsTransfer(transactionId), { error: "Couldn't mark it as a transfer." });
+      if (!result.ok) return;
       setType('transfer');
       setDialogOpen(false);
     });
@@ -156,7 +162,7 @@ export default function TypePicker({
                   <tr key={c.id} className={rowHighlight(c.date)}>
                     <td className="nowrap">{formatRowDate(c.date)}</td>
                     <td className="cell-ellipsis">{c.description}</td>
-                    <td className="nowrap"><span className="badge">{c.account.name}</span></td>
+                    <td className="nowrap"><AccountName account={c.account} /></td>
                     <td className="num font-semibold">
                       <TxAmount amount={c.amount} isCredit={c.isCredit} />
                     </td>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import MainNav from "./components/MainNav";
+import { ToastProvider } from "./components/Toast";
 
 export const metadata: Metadata = {
   title: "Spending Tracker",
@@ -15,10 +16,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <MainNav />
-        <main className="container main-content">
-          {children}
-        </main>
+        <ToastProvider>
+          <MainNav />
+          <main className="container main-content">
+            {children}
+          </main>
+        </ToastProvider>
       </body>
     </html>
   );

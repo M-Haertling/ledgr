@@ -561,7 +561,6 @@ a:hover {
 }
 .inline-edit:hover { border-color: var(--border); background: var(--card-bg); }
 .inline-edit-quiet { color: var(--text-muted); }
-.color-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 
 /* Action cue for rows that still need attention */
 .chip-accent {
@@ -951,10 +950,6 @@ a:hover {
   flex-wrap: wrap;
   align-items: center;
   margin-bottom: 1rem;
-}
-.filter-bar .form-select {
-  width: auto;
-  min-width: 11rem;
 }
 .filter-search {
   flex: 1;
@@ -1610,3 +1605,35 @@ label.btn { cursor: pointer; }
 .category-chip-option { display: flex; align-items: center; gap: 0.5rem; }
 /* A read-only category name with its dot (Dashboard, split line items) */
 .category-label { display: inline-flex; align-items: center; gap: 0.375rem; min-width: 0; }
+
+/* Account mark: rounded square (categories use round dots) */
+.account-dot { width: 0.6rem; height: 0.6rem; border-radius: 2px; flex-shrink: 0; display: inline-block; }
+.link-menu-hint { padding: 0.375rem 0.75rem 0.5rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--border); font-size: var(--font-xs); color: var(--text-muted); }
+
+/* Compact filter row (FilterBar): every control is one 2rem-tall item */
+.filter-bar .form-input, .filter-bar .form-select { height: 2rem; padding: 0.25rem 0.625rem; font-size: var(--font-sm); }
+.filter-bar .form-select { width: auto; min-width: 0; padding-right: 1.75rem; }
+.filter-bar .btn-sm, .filter-bar .filter-chip { height: 2rem; font-size: var(--font-sm); }
+.filter-bar .check-label { height: 2rem; }
+.filter-bar-end { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; }
+
+/* PeriodPicker menu */
+.period-panel { min-width: 13rem; max-height: none; overflow: visible; }
+.period-option {
+  display: flex; align-items: center; gap: 0.25rem; width: 100%;
+  padding: 0.375rem 0.5rem; border: none; border-radius: 0.25rem;
+  background: none; color: var(--text); font: inherit; font-size: var(--font-base); text-align: left; cursor: pointer;
+}
+.period-option:hover { background-color: var(--surface-muted); }
+.period-option.is-selected { color: var(--primary); font-weight: 500; }
+.period-custom {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.375rem 0.5rem;
+  margin-top: 0.375rem; padding: 0.5rem 0.25rem 0.125rem; border-top: 1px solid var(--border);
+}
+.period-custom .form-label { margin: 0; }
+.period-custom .form-input { height: 2rem; padding: 0.25rem 0.5rem; font-size: var(--font-base); }
+/* A filter select with a value chosen */
+.form-select.is-active { border-color: var(--primary); color: var(--primary); }
+/* A linked number that keeps its own color (money in/out); underlines on hover */
+.num-link { color: inherit; }
+.num-link:hover { text-decoration: underline; }

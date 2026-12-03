@@ -6,7 +6,6 @@ import BreakdownRow from './BreakdownRow';
 import { db } from '@/lib/db';
 import { transactions, categories, accounts } from '@/lib/db/schema';
 import { and, asc, eq, sql } from 'drizzle-orm';
-import Link from 'next/link';
 import SpendingIncomeChart from './SpendingIncomeChart';
 import SpendingByCategoryChart, { type MonthlyCategoryRow, type ChartSeries } from './SpendingByCategoryChart';
 import { splitTopN } from '@/lib/utils/topN';
@@ -17,6 +16,7 @@ import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { formatMoney } from '@/lib/utils/amount';
 import { formatLongDate } from '@/lib/utils/date';
 import { pluralize } from '@/lib/utils/text';
+import { PERIOD_LABELS, periodFromParams, periodRange } from '@/lib/utils/period';
 import { getGroupSpending, getMonthlyGroupSpending, spendingWhere, type SpendingFilters } from '@/lib/api/spending';
 import { splitSpending, UNCATEGORIZED_IN, UNCATEGORIZED_OUT, type GroupSpendingRow } from '@/lib/utils/spending';
 
@@ -24,7 +24,6 @@ import { splitSpending, UNCATEGORIZED_IN, UNCATEGORIZED_OUT, type GroupSpendingR
 const MAX_SERIES = 6;
 const OTHER_COLOR = 'var(--chart-other)';
 
-const toIsoDay = (d: Date) => d.toISOString().split('T')[0];
 
 /** Transactions filters that reproduce one group's rows (merged with the period and page filters). */
 function drillFor(key: string, categoryId: number | null): Record<string, string> {
@@ -40,33 +39,19 @@ export default async function ReportsPage({
 }) {
   const params = await searchParams;
 
-  // Dates are stored at UTC midnight, so period bounds are built in UTC too.
+  // The shared periods (lib/utils/period.ts), in UTC like the stored dates.
+  // `preset` is the old name of `period`, kept so existing links still work.
   const now = new Date();
-  const y = now.getUTCFullYear();
-  const m = now.getUTCMonth();
-  const preset = (params.preset as string) || 'ytd';
-  const fromStr = params.from as string;
-  const toStr = params.to as string;
+  const customFrom = (params.from as string) || '';
+  const customTo = (params.to as string) || '';
+  const period = periodFromParams(
+    { period: (params.period ?? params.preset) as string, from: customFrom, to: customTo },
+    'ytd',
+  );
+  const range = periodRange(period, now, { from: customFrom, to: customTo });
+  const from = range.from ? new Date(range.from) : new Date(Date.UTC(1970, 0, 1));
+  const to = range.to ? new Date(range.to) : now;
   const groupBy = (params.groupBy as string) === 'category' ? 'category' : 'parent';
-
-  let from: Date;
-  let to: Date;
-  if (preset === 'ytd') {
-    from = new Date(Date.UTC(y, 0, 1));
-    to = now;
-  } else if (preset === 'prevmonth') {
-    from = new Date(Date.UTC(y, m - 1, 1));
-    to = new Date(Date.UTC(y, m, 0, 23, 59, 59, 999));
-  } else if (preset === '1year') {
-    from = new Date(Date.UTC(y - 1, m, now.getUTCDate()));
-    to = now;
-  } else if (preset === 'custom' && fromStr) {
-    from = new Date(fromStr);
-    to = toStr ? new Date(toStr) : now;
-  } else {
-    from = new Date(Date.UTC(y, m, 1));
-    to = now;
-  }
 
   const includeUncategorized = params.includeUncategorized !== 'false';
 
@@ -94,12 +79,13 @@ export default async function ReportsPage({
     db.select({
       accountId: transactions.accountId,
       accountName: accounts.name,
+      accountColor: accounts.color,
       total: sql<string>`COALESCE(SUM(CAST(${transactions.amount} AS NUMERIC)), 0)`,
     })
       .from(transactions)
       .innerJoin(accounts, eq(transactions.accountId, accounts.id))
       .where(and(spendingWhere(filters), eq(transactions.isCredit, false)))
-      .groupBy(transactions.accountId, accounts.name)
+      .groupBy(transactions.accountId, accounts.name, accounts.color)
       .orderBy(sql`SUM(CAST(${transactions.amount} AS NUMERIC)) DESC`),
     db.query.accounts.findMany(),
     db.query.tags.findMany(),
@@ -152,21 +138,15 @@ export default async function ReportsPage({
 
   const categoryOptions = buildCategoryOptions(allCategories);
 
-  // Base params for preset links (preserve filters)
-  const basePresetParams = new URLSearchParams();
-  if (accountIds.length) basePresetParams.set('accountIds', accountIds.join(','));
-  if (rawCategoryIds.length) basePresetParams.set('categoryIds', rawCategoryIds.join(','));
-  if (tagIds.length) basePresetParams.set('tagIds', tagIds.join(','));
-  if (!includeUncategorized) basePresetParams.set('includeUncategorized', 'false');
-  if (groupBy === 'parent') basePresetParams.set('groupBy', 'parent');
-  const presetHref = (p: string) => `/reports?${new URLSearchParams({ ...Object.fromEntries(basePresetParams), preset: p })}`;
-
   const txAccountIds = accountIds.join(',');
   const txCategoryIds = rawCategoryIds.join(',');
   const txTagIds = tagIds.join(',');
 
   function buildTxUrl(overrides: Record<string, string> = {}) {
-    const p = new URLSearchParams({ from: toIsoDay(from), to: toIsoDay(to) });
+    // Named periods carry over by name, so Transactions shows the same label.
+    const p = new URLSearchParams(period === 'custom'
+      ? { ...(customFrom && { from: customFrom }), ...(customTo && { to: customTo }) }
+      : { period });
     if (txAccountIds) p.set('accountIds', txAccountIds);
     if (txCategoryIds) p.set('categoryIds', txCategoryIds);
     if (txTagIds) p.set('tagIds', txTagIds);
@@ -184,34 +164,23 @@ export default async function ReportsPage({
     <div>
       <PageHeader title="Reports" subtitle="Spending and income over time, by category or group." />
 
-      <div className="card mb-4">
-        <div className="flex gap-2 mb-4 flex-wrap items-center">
-          <span className="form-label mb-0">Period:</span>
-          <div className="btn-group">
-            <Link href={presetHref('month')} className={`btn btn-sm ${preset === 'month' ? 'active' : ''}`}>Current month</Link>
-            <Link href={presetHref('prevmonth')} className={`btn btn-sm ${preset === 'prevmonth' ? 'active' : ''}`}>Previous month</Link>
-            <Link href={presetHref('ytd')} className={`btn btn-sm ${preset === 'ytd' ? 'active' : ''}`}>Year to date</Link>
-            <Link href={presetHref('1year')} className={`btn btn-sm ${preset === '1year' ? 'active' : ''}`}>1 year</Link>
-            <Link href={presetHref('custom')} className={`btn btn-sm ${preset === 'custom' ? 'active' : ''}`}>Custom</Link>
-          </div>
-        </div>
-
+      <div className="mb-4">
         <ReportsFiltersClient
-          preset={preset}
-          fromValue={fromStr || toIsoDay(from)}
-          toValue={toStr || toIsoDay(to)}
+          period={period}
+          fromValue={period === 'custom' ? customFrom : ''}
+          toValue={period === 'custom' ? customTo : ''}
           initialAccountIds={accountIds.map(String)}
           initialCategoryIds={rawCategoryIds.map(String)}
           initialTagIds={tagIds.map(String)}
           initialIncludeUncategorized={includeUncategorized}
           groupBy={groupBy}
-          accounts={allAccounts.map(a => ({ id: a.id, name: a.name }))}
+          accounts={allAccounts.map(a => ({ id: a.id, name: a.name, color: a.color }))}
           categoryOptions={categoryOptions}
           tags={allTags.map(t => ({ id: t.id, name: t.name }))}
         />
 
-        <div className="form-hint mt-2">
-          Showing: {formatLongDate(from)} – {formatLongDate(to)}
+        <div className="form-hint">
+          Showing: {range.from ? `${formatLongDate(from)} – ${formatLongDate(to)}` : `${PERIOD_LABELS.all}${range.to ? ` to ${formatLongDate(to)}` : ''}`}
           {accountIds.length > 0 && ` · ${pluralize(accountIds.length, 'account')}`}
           {rawCategoryIds.length > 0 && ` · ${pluralize(rawCategoryIds.length, 'category', 'categories')}`}
           {tagIds.length > 0 && ` · ${pluralize(tagIds.length, 'tag')}`}
@@ -310,6 +279,8 @@ export default async function ReportsPage({
                   key={acc.accountId}
                   href={buildTxUrl({ accountIds: String(acc.accountId), type: 'debit' })}
                   name={acc.accountName}
+                  dotColor={acc.accountColor}
+                  mark="account"
                   share={share}
                   value={formatMoney(total)}
                 />

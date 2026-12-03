@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { updateActivity } from '@/lib/actions/activities';
 import ActivityFields from './ActivityFields';
 import Icon from '@/app/components/Icon';
+import { useAction } from '@/app/components/useAction';
 
 type Activity = {
   id: number;
@@ -18,6 +19,7 @@ type Activity = {
 export default function EditActivityForm({ activity }: { activity: Activity }) {
   const [editing, setEditing] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   if (!editing) {
     return (
@@ -36,10 +38,12 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
   return (
     <form
       className="mt-4"
-      action={(formData) => {
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
         startTransition(async () => {
-          await updateActivity(activity.id, formData);
-          setEditing(false);
+          const result = await run(() => updateActivity(activity.id, formData), { error: "Couldn't save the activity. Nothing was changed." });
+          if (result.ok) setEditing(false);
         });
       }}
     >

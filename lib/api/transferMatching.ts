@@ -13,6 +13,7 @@ async function loadCandidates(ids?: number[]): Promise<TransferMatchRow[]> {
       id: transactions.id,
       accountId: transactions.accountId,
       accountName: accounts.name,
+      accountColor: accounts.color,
       date: transactions.date,
       description: transactions.description,
       amount: transactions.amount,

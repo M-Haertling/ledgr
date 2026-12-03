@@ -6,6 +6,8 @@ export const accounts = pgTable('accounts', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   type: text('type').notNull(),
+  /** Dot color shown wherever the account is named (`#rrggbb`); null = neutral. */
+  color: text('color'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 

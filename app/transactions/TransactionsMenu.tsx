@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import OverflowMenu from '@/app/components/OverflowMenu';
-import { ToastProvider, useToast } from '@/app/components/Toast';
+import { useToast } from '@/app/components/Toast';
 import { deduplicateTransactions } from '@/lib/actions/transactions';
 import FindTransfersDialog from './FindTransfersDialog';
 import { pluralize } from '@/lib/utils/text';
@@ -13,14 +13,6 @@ import { pluralize } from '@/lib/utils/text';
  * `?findTransfers=1`, the Dashboard's link) and Deduplicate. Results show as toasts.
  */
 export default function TransactionsMenu() {
-  return (
-    <ToastProvider>
-      <Menu />
-    </ToastProvider>
-  );
-}
-
-function Menu() {
   const toast = useToast();
   const router = useRouter();
   const pathname = usePathname();

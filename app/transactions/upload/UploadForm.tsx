@@ -6,6 +6,7 @@ import { deleteTemplate } from '@/lib/actions/mappings';
 import { parseCsvRows, repairSplitAmounts } from '@/lib/utils/csv';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
+import { useAction } from '@/app/components/useAction';
 
 type AmountMode = 'single' | 'split';
 type FailedRow = { rowNumber: number; row: string[]; reason: string };
@@ -17,6 +18,7 @@ type Template = { id: number; accountId: number; name: string; config: unknown }
 
 export default function UploadForm({ accounts, templates: initialTemplates }: { accounts: Account[], templates: Template[] }) {
   const router = useRouter();
+  const run = useAction();
   const [templates, setTemplates] = useState(initialTemplates);
   const [file, setFile] = useState<File | null>(null);
   const [accountId, setAccountId] = useState<string>(accounts[0]?.id.toString() || '');
@@ -30,6 +32,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // The result summary sits below a long mapping form; bring it into view when it arrives.
+  const resultRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [result]);
 
   // Persist form state to localStorage to survive page refresh
   useEffect(() => {
@@ -79,7 +86,8 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   };
 
   const handleDeleteTemplate = async (templateId: number) => {
-    await deleteTemplate(templateId);
+    const result = await run(() => deleteTemplate(templateId), { success: 'Deleted the template', error: "Couldn't delete the template." });
+    if (!result.ok) return;
     setTemplates(templates.filter(t => t.id !== templateId));
     setSelectedTemplateId('');
     clearFormState();
@@ -166,6 +174,8 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
       } else {
         setUploadError('Upload failed. Check the file and column mapping, then try again.');
       }
+    } catch {
+      setUploadError("Couldn't reach the server, so nothing was imported. Check your connection and try again.");
     } finally {
       setUploading(false);
     }
@@ -420,7 +430,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             </div>
 
             {result ? (
-              <div className="card card-inset mt-4">
+              <div ref={resultRef} className="card card-inset mt-4" role="status">
                 <div className="stat-row mb-4">
                   <div className="stat">
                     <div className="stat-value text-success">{result.imported.toLocaleString()}</div>

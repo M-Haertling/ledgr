@@ -1,8 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import ColorPicker, { PALETTE } from './ColorPicker';
+import Link from 'next/link';
+import ColorPicker from '@/app/components/ColorPicker';
+import { PALETTE } from '@/lib/utils/palette';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
+import { useAction } from '@/app/components/useAction';
 import Icon from '@/app/components/Icon';
 import { formatMoney } from '@/lib/utils/amount';
 import type { CategoryUsage } from '@/lib/utils/categoryUsage';
@@ -37,6 +40,7 @@ export default function EditCategoryForm({
   collapsible?: { collapsed: boolean; childCount: number; onToggle: () => void };
 }) {
   const [editing, setEditing] = useState(false);
+  const run = useAction();
   const [color, setColor] = useState(category.color || PALETTE[0].color);
 
   if (editing) {
@@ -44,9 +48,11 @@ export default function EditCategoryForm({
       <tr>
         <td colSpan={columnCount} className="setup-edit-cell">
           <form
-            action={async (formData) => {
-              await updateAction(formData);
-              setEditing(false);
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const result = await run(() => updateAction(formData), { error: "Couldn't save the category. Nothing was changed." });
+              if (result.ok) setEditing(false);
             }}
             className="inline-edit-form"
           >
@@ -108,10 +114,14 @@ export default function EditCategoryForm({
         </div>
       </td>
       <td className="num" title={`Transactions${rolledUp}`}>
-        {usage.transactionCount === 0 ? <span className="text-muted">—</span> : usage.transactionCount.toLocaleString()}
+        {usage.transactionCount === 0
+          ? <span className="text-muted">—</span>
+          : <Link href={`/transactions?categoryIds=${category.id}`}>{usage.transactionCount.toLocaleString()}</Link>}
       </td>
       <td className="num" title={`Net spend this year${rolledUp}`}>
-        {usage.ytdSpend === 0 ? <span className="text-muted">—</span> : formatMoney(usage.ytdSpend)}
+        {usage.ytdSpend === 0
+          ? <span className="text-muted">—</span>
+          : <Link href={`/transactions?categoryIds=${category.id}&period=ytd`} className="num-link">{formatMoney(usage.ytdSpend)}</Link>}
       </td>
       <td className="num" title={`Rules that assign this category${rolledUp}`}>
         {usage.ruleCount === 0 ? <span className="text-muted">—</span> : usage.ruleCount}

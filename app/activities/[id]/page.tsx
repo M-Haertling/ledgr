@@ -14,6 +14,7 @@ import { activityDateRange, mergeActivityTransactions } from '@/lib/api/activiti
 import { formatMoney } from '@/lib/utils/amount';
 import TxAmount from '@/app/components/TxAmount';
 import Icon from '@/app/components/Icon';
+import AccountName from '@/app/components/AccountDot';
 import BudgetBar from '@/app/components/BudgetBar';
 import StatusBadge from '@/app/components/StatusBadge';
 import { formatLongDate, formatRowDate } from '@/lib/utils/date';
@@ -130,7 +131,7 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
                   <tr key={transaction.id}>
                     <td className="nowrap text-muted">{formatRowDate(transaction.date)}</td>
                     <td>{transaction.description}</td>
-                    <td className="text-muted">{transaction.account.name}</td>
+                    <td><AccountName account={transaction.account} /></td>
                     <td><span className="badge">{direct ? 'Direct' : 'Update'}</span></td>
                     <td className="num">
                       <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} />

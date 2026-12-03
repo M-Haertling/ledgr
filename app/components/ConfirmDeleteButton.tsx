@@ -1,9 +1,15 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { useAction } from './useAction';
 
 type FormAction = (formData: FormData) => Promise<void> | void;
 
+/**
+ * Click-twice confirm button. With `action` it submits a form, run through
+ * `useAction` so a failure shows `errorMessage` as a toast instead of crashing
+ * the page; with `onClick` the caller handles errors.
+ */
 export default function ConfirmDeleteButton({
   action,
   onClick,
@@ -13,6 +19,7 @@ export default function ConfirmDeleteButton({
   confirmLabel = 'Confirm',
   title,
   disabled,
+  errorMessage = "Couldn't delete it. Nothing was changed.",
 }: {
   action?: FormAction;
   onClick?: () => Promise<void> | void;
@@ -22,7 +29,10 @@ export default function ConfirmDeleteButton({
   confirmLabel?: React.ReactNode;
   title?: string;
   disabled?: boolean;
+  /** Toast shown when the form `action` fails. */
+  errorMessage?: string;
 }) {
+  const run = useAction();
   const [confirming, setConfirming] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -58,7 +68,7 @@ export default function ConfirmDeleteButton({
   }
 
   return (
-    <form action={action}>
+    <form action={action && (async (formData) => { await run(() => Promise.resolve(action(formData)), { error: errorMessage }); })}>
       <button
         type="submit"
         className={buttonClass}

@@ -3,12 +3,18 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MultiSelect from '@/app/components/MultiSelect';
+import FilterBar from '@/app/components/FilterBar';
+import PeriodPicker, { type PeriodValue } from '@/app/components/PeriodPicker';
+import type { Period } from '@/lib/utils/period';
 
 type CategoryOption = { id: number; name: string; color?: string | null; isParent?: boolean; indent?: boolean };
 
+/** Reports open on the year so far. */
+const REPORTS_DEFAULT_PERIOD: Period = 'ytd';
+
 type ReportsFiltersClientProps = {
-  preset: string;
-  /** Resolved range start/end (YYYY-MM-DD), used to prefill the Custom date inputs. */
+  period: Period;
+  /** Custom-period dates (YYYY-MM-DD); blank for presets. */
   fromValue: string;
   toValue: string;
   initialAccountIds: string[];
@@ -16,24 +22,23 @@ type ReportsFiltersClientProps = {
   initialTagIds: string[];
   initialIncludeUncategorized: boolean;
   groupBy: 'category' | 'parent';
-  accounts: { id: number; name: string }[];
+  accounts: { id: number; name: string; color: string | null }[];
   categoryOptions: CategoryOption[];
   tags: { id: number; name: string }[];
 };
 
-type Overrides = Partial<{
+type State = {
+  period: PeriodValue;
   groupBy: string;
   accountIds: string[];
   categoryIds: string[];
   tagIds: string[];
   includeUncategorized: boolean;
-  from: string;
-  to: string;
-}>;
+};
 
-/** Every filter applies as it changes — there is no Apply button. */
+/** The Reports filter row (shared `FilterBar`) with the Category/Group view toggle at its end. Every change applies at once. */
 export default function ReportsFiltersClient({
-  preset,
+  period: initialPeriod,
   fromValue,
   toValue,
   initialAccountIds,
@@ -45,135 +50,118 @@ export default function ReportsFiltersClient({
   categoryOptions,
   tags,
 }: ReportsFiltersClientProps) {
+  const initialPeriodValue: PeriodValue = { period: initialPeriod, from: fromValue, to: toValue };
+  const [period, setPeriod] = useState<PeriodValue>(initialPeriodValue);
   const [accountIds, setAccountIds] = useState<string[]>(initialAccountIds);
   const [categoryIds, setCategoryIds] = useState<string[]>(initialCategoryIds);
   const [tagIds, setTagIds] = useState<string[]>(initialTagIds);
   const [includeUncategorized, setIncludeUncategorized] = useState<boolean>(initialIncludeUncategorized);
-  const [from, setFrom] = useState(fromValue);
-  const [to, setTo] = useState(toValue);
 
   const router = useRouter();
 
   // Re-sync from the URL during render whenever the incoming filters change,
   // instead of mirroring props in effects.
-  const incomingKey = JSON.stringify([initialAccountIds, initialCategoryIds, initialTagIds, initialIncludeUncategorized, fromValue, toValue]);
+  const incomingKey = JSON.stringify([initialPeriod, fromValue, toValue, initialAccountIds, initialCategoryIds, initialTagIds, initialIncludeUncategorized]);
   const [syncedKey, setSyncedKey] = useState(incomingKey);
   if (incomingKey !== syncedKey) {
     setSyncedKey(incomingKey);
+    setPeriod(initialPeriodValue);
     setAccountIds(initialAccountIds);
     setCategoryIds(initialCategoryIds);
     setTagIds(initialTagIds);
     setIncludeUncategorized(initialIncludeUncategorized);
-    setFrom(fromValue);
-    setTo(toValue);
   }
 
   /** Navigate with the current filters plus `o`. */
-  function apply(o: Overrides = {}) {
-    const s = { accountIds, categoryIds, tagIds, includeUncategorized, from, to, groupBy: groupBy as string, ...o };
+  function apply(o: Partial<State> = {}) {
+    const s: State = { period, groupBy, accountIds, categoryIds, tagIds, includeUncategorized, ...o };
     const params = new URLSearchParams();
-    params.set('preset', preset);
-    if (preset === 'custom' && s.from) params.set('from', s.from);
-    if (preset === 'custom' && s.to) params.set('to', s.to);
+    if (s.period.period !== REPORTS_DEFAULT_PERIOD) params.set('period', s.period.period);
+    if (s.period.period === 'custom') {
+      if (s.period.from) params.set('from', s.period.from);
+      if (s.period.to) params.set('to', s.period.to);
+    }
     if (s.accountIds.length) params.set('accountIds', s.accountIds.join(','));
     if (s.categoryIds.length) params.set('categoryIds', s.categoryIds.join(','));
     if (s.tagIds.length) params.set('tagIds', s.tagIds.join(','));
     if (!s.includeUncategorized) params.set('includeUncategorized', 'false');
     if (s.groupBy === 'parent') params.set('groupBy', 'parent');
-    router.push(`/reports?${params}`);
+    const qs = params.toString();
+    router.push(`/reports${qs ? `?${qs}` : ''}`);
   }
 
   const handleClear = () => {
+    const cleared = { period: { period: REPORTS_DEFAULT_PERIOD, from: '', to: '' }, accountIds: [], categoryIds: [], tagIds: [], includeUncategorized: true };
+    setPeriod(cleared.period);
     setAccountIds([]);
     setCategoryIds([]);
     setTagIds([]);
     setIncludeUncategorized(true);
-    apply({ accountIds: [], categoryIds: [], tagIds: [], includeUncategorized: true });
+    apply(cleared);
   };
 
-  const hasFilters = accountIds.length > 0 || categoryIds.length > 0 || tagIds.length > 0 || !includeUncategorized;
+  const hasFilters = period.period !== REPORTS_DEFAULT_PERIOD || accountIds.length > 0 || categoryIds.length > 0 || tagIds.length > 0 || !includeUncategorized;
 
   return (
-    <div>
-      {preset === 'custom' && (
-        <div className="flex gap-2 items-end flex-wrap mb-2">
-          <div className="form-group mb-0">
-            <label className="form-label" htmlFor="report-from">From</label>
-            <input
-              id="report-from"
-              type="date"
-              className="form-input"
-              value={from}
-              onChange={e => { setFrom(e.target.value); apply({ from: e.target.value }); }}
-            />
-          </div>
-          <div className="form-group mb-0">
-            <label className="form-label" htmlFor="report-to">To</label>
-            <input
-              id="report-to"
-              type="date"
-              className="form-input"
-              value={to}
-              onChange={e => { setTo(e.target.value); apply({ to: e.target.value }); }}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="flex gap-2 items-center flex-wrap mb-2">
-        <span className="form-label mb-0">View by:</span>
-        <div className="btn-group">
+    <FilterBar
+      hasFilters={hasFilters}
+      onClear={handleClear}
+      end={
+        <div className="btn-group" role="group" aria-label="View by">
           <button
             type="button"
             className={`btn btn-sm ${groupBy === 'category' ? 'active' : ''}`}
+            aria-pressed={groupBy === 'category'}
             onClick={() => apply({ groupBy: 'category' })}
           >
-            Category
+            By category
           </button>
           <button
             type="button"
             className={`btn btn-sm ${groupBy === 'parent' ? 'active' : ''}`}
+            aria-pressed={groupBy === 'parent'}
             onClick={() => apply({ groupBy: 'parent' })}
           >
-            Group
+            By group
           </button>
         </div>
-      </div>
-
-      <div className="flex gap-2 items-center flex-wrap">
-        <span className="form-label mb-0">Filter by:</span>
-        <MultiSelect
-          label="Accounts"
-          options={accounts.map(a => ({ id: a.id, name: a.name }))}
-          value={accountIds}
-          onChange={(ids) => { setAccountIds(ids); apply({ accountIds: ids }); }}
-        />
-        <MultiSelect
-          label="Categories"
-          options={categoryOptions}
-          value={categoryIds}
-          onChange={(ids) => { setCategoryIds(ids); apply({ categoryIds: ids }); }}
-        />
-        <MultiSelect
-          label="Tags"
-          options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
-          value={tagIds}
-          onChange={(ids) => { setTagIds(ids); apply({ tagIds: ids }); }}
-        />
-        <label className="check-label">
-          <input
-            type="checkbox"
-            checked={includeUncategorized}
-            onChange={e => { setIncludeUncategorized(e.target.checked); apply({ includeUncategorized: e.target.checked }); }}
-          />
-          Include uncategorized
-        </label>
-        {hasFilters && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={handleClear}>
-            Clear filters
-          </button>
-        )}
-      </div>
-    </div>
+      }
+    >
+      <PeriodPicker
+        value={period}
+        defaultPeriod={REPORTS_DEFAULT_PERIOD}
+        onChange={(next) => {
+          setPeriod(next);
+          if (next.period !== 'custom' || next.from || next.to) apply({ period: next });
+        }}
+      />
+      <MultiSelect
+        label="Accounts"
+        options={accounts.map(a => ({ id: a.id, name: a.name, color: a.color, isAccount: true }))}
+        value={accountIds}
+        onChange={(ids) => { setAccountIds(ids); apply({ accountIds: ids }); }}
+      />
+      <MultiSelect
+        label="Categories"
+        options={categoryOptions}
+        value={categoryIds}
+        onChange={(ids) => { setCategoryIds(ids); apply({ categoryIds: ids }); }}
+      />
+      <MultiSelect
+        label="Tags"
+        options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
+        value={tagIds}
+        onChange={(ids) => { setTagIds(ids); apply({ tagIds: ids }); }}
+      />
+      <button
+        type="button"
+        className={`filter-chip${!includeUncategorized ? ' active' : ''}`}
+        aria-pressed={!includeUncategorized}
+        onClick={() => { setIncludeUncategorized(!includeUncategorized); apply({ includeUncategorized: !includeUncategorized }); }}
+        title="Leave uncategorized transactions out of every total"
+      >
+        Exclude uncategorized
+      </button>
+    </FilterBar>
   );
 }

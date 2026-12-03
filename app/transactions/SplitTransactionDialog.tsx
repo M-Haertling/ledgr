@@ -69,6 +69,10 @@ export default function SplitTransactionDialog({
         })));
       }
       setLoaded(true);
+    }).catch(() => {
+      if (!active) return;
+      setError("Couldn't load the existing line items. Close and try again.");
+      setLoaded(true);
     });
     return () => { active = false; };
   }, [isSplit, transactionId]);

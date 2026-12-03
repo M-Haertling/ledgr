@@ -41,6 +41,7 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           name: r.name,
           type: r.type,
+          color: r.color || null,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing();
         inserted++;

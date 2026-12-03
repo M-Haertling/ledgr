@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useRouter } from 'next/navigation';
 import { monthLabelRange } from '@/lib/utils/date';
 import { AXIS_TICK, GRID_STROKE, TOOLTIP_PROPS, moneyTick } from './chartTheme';
 
@@ -25,6 +26,7 @@ export default function SpendingByCategoryChart({
   accountIds?: string;
   tagIds?: string;
 }) {
+  const router = useRouter();
   const [hiddenKeys, setHiddenKeys] = useState<Set<string>>(new Set());
 
   // Every hook must run before the empty-data early return below, or the hook
@@ -62,7 +64,7 @@ export default function SpendingByCategoryChart({
     const p = new URLSearchParams({ ...range, ...drill });
     if (accountIds) p.set('accountIds', accountIds);
     if (tagIds) p.set('tagIds', tagIds);
-    window.open(`/transactions?${p}`, '_blank');
+    router.push(`/transactions?${p}`);
   };
 
   return (

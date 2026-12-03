@@ -4,6 +4,7 @@ import Icon from '@/app/components/Icon';
 import Modal from '@/app/components/Modal';
 import { useState, useTransition } from 'react';
 import { updateTransactionNotes } from '@/lib/actions/transactions';
+import { useAction } from '@/app/components/useAction';
 
 export default function NotePicker({
   transactionId,
@@ -15,11 +16,12 @@ export default function NotePicker({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notes, setNotes] = useState(currentNotes || '');
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const handleSave = () => {
     startTransition(async () => {
-      await updateTransactionNotes(transactionId, notes || null);
-      setDialogOpen(false);
+      const result = await run(() => updateTransactionNotes(transactionId, notes || null), { error: "Couldn't save the note." });
+      if (result.ok) setDialogOpen(false);
     });
   };
 

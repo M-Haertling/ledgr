@@ -10,6 +10,8 @@ import { formatLongDate, formatRowDate } from '@/lib/utils/date';
 import Icon from '@/app/components/Icon';
 import { sumTransactionCost, formatMoney } from '@/lib/utils/amount';
 import TxAmount from '@/app/components/TxAmount';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type Transaction = {
   id: number;
@@ -18,7 +20,7 @@ type Transaction = {
   amount: string;
   isCredit: boolean;
   type?: string | null;
-  account: { name: string };
+  account: { name: string; color: string | null };
 };
 
 type Update = {
@@ -34,20 +36,21 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
   const [editing, setEditing] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const linked = update.updateTransactions.map((ut) => ut.transaction);
   const dateStr = new Date(update.date).toISOString().split('T')[0];
 
   function handleSave(formData: FormData) {
     startTransition(async () => {
-      await updateActivityUpdate(update.id, activityId, formData);
-      setEditing(false);
+      const result = await run(() => updateActivityUpdate(update.id, activityId, formData), { error: "Couldn't save the update. Nothing was changed." });
+      if (result.ok) setEditing(false);
     });
   }
 
   function handleDelete(formData: FormData) {
     startTransition(async () => {
-      await deleteActivityUpdate(update.id, activityId, formData);
+      await run(() => deleteActivityUpdate(update.id, activityId, formData), { error: "Couldn't delete the update." });
     });
   }
 
@@ -79,7 +82,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
       {!editing ? (
         <p className="update-card-content">{update.content}</p>
       ) : (
-        <form action={handleSave} className="mb-3">
+        <form onSubmit={(e) => { e.preventDefault(); handleSave(new FormData(e.currentTarget)); }} className="mb-3">
           <div className="form-row">
             <div className="form-group form-group-inline">
               <label className="form-label" htmlFor={`update-${update.id}-date`}>Date</label>
@@ -118,7 +121,7 @@ export default function UpdateCard({ update, activityId }: { update: Update; act
               <li key={transaction.id}>
                 <span className="text-muted">{formatRowDate(transaction.date)}</span>
                 <span className="mini-tx-desc">{transaction.description}</span>
-                <span className="text-muted">{transaction.account.name}</span>
+                <AccountName account={transaction.account} />
                 <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} className="font-semibold" />
                 <ConfirmDeleteButton
                   action={unlinkTransaction.bind(null, update.id, transaction.id)}

@@ -8,10 +8,13 @@ import { deleteUpload } from '@/lib/actions/uploads';
 import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
 import DetailField from '@/app/components/DetailField';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 export type UploadRow = {
   id: number;
   accountName: string;
+  accountColor: string | null;
   fileName: string | null;
   templateName: string | null;
   isLegacy: boolean;
@@ -43,6 +46,7 @@ function dateRange(min: string | null, max: string | null) {
 
 export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
@@ -56,11 +60,8 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
   const handleDelete = (id: number) => {
     setDeletingId(id);
     startTransition(async () => {
-      try {
-        await deleteUpload(id);
-      } finally {
-        setDeletingId(null);
-      }
+      await run(() => deleteUpload(id), { success: 'Deleted the upload and its transactions', error: "Couldn't delete the upload. Nothing was changed." });
+      setDeletingId(null);
     });
   };
 
@@ -118,7 +119,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
                       ? uploaded.toLocaleDateString()
                       : uploaded.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
                   </td>
-                  <td className="wrap">{u.accountName}</td>
+                  <td><AccountName account={{ name: u.accountName, color: u.accountColor }} /></td>
                   <td className="wrap">
                     {u.isLegacy ? (
                       <span

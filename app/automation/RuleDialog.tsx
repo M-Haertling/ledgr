@@ -54,7 +54,8 @@ export default function RuleDialog({
   // The preview is stored with the inputs it was computed for; it's "loading"
   // whenever those differ from the current inputs.
   const previewKey = JSON.stringify([draft.pattern.trim(), draft.accountId, draft.categoryId]);
-  const [previewState, setPreviewState] = useState<{ key: string; result: RulePreview } | null>(null);
+  // `result` is null when the preview request failed for that key.
+  const [previewState, setPreviewState] = useState<{ key: string; result: RulePreview | null } | null>(null);
   const preview = previewState?.result ?? null;
   const previewLoading = previewState?.key !== previewKey;
 
@@ -71,7 +72,12 @@ export default function RuleDialog({
     const key = previewKey;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const result = await previewRule({ pattern, accountId: draft.accountId, categoryId: draft.categoryId });
+      let result: RulePreview | null = null;
+      try {
+        result = await previewRule({ pattern, accountId: draft.accountId, categoryId: draft.categoryId });
+      } catch {
+        // Shown as "Couldn't check matches" below; saving still works.
+      }
       if (!cancelled) setPreviewState({ key, result });
     }, 300);
     return () => { cancelled = true; clearTimeout(timer); };
@@ -166,7 +172,9 @@ export default function RuleDialog({
                     </div>
                   )}
                 </>
-              ) : null}
+              ) : (
+                <span className="form-hint">Couldn&apos;t check which transactions match. You can still save the rule.</span>
+              )}
             </div>
           )}
         </div>

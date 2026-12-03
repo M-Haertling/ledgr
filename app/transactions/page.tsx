@@ -17,6 +17,7 @@ import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import { pluralize } from '@/lib/utils/text';
 import PageHeader from '@/app/components/PageHeader';
 import { getActivitiesForSelect } from '@/lib/actions/activities';
+import { periodFromParams, periodRange } from '@/lib/utils/period';
 
 const PAGE_SIZE = 50;
 
@@ -36,8 +37,14 @@ export default async function TransactionsPage({
   const search = params.search as string | undefined;
   const uncategorized = params.uncategorized === 'true';
   const typeFilter = params.type as string | undefined;
-  const from = params.from ? new Date(params.from as string) : undefined;
-  const to = params.to ? new Date(params.to as string) : undefined;
+  // A named period is resolved here, so a bookmarked "This month" stays current;
+  // bare from/to dates (links from Reports and the Dashboard) are a custom period.
+  const customFrom = (params.from as string) || '';
+  const customTo = (params.to as string) || '';
+  const period = periodFromParams({ period: params.period as string, from: customFrom, to: customTo }, 'all');
+  const range = periodRange(period, new Date(), { from: customFrom, to: customTo });
+  const from = range.from ? new Date(range.from) : undefined;
+  const to = range.to ? new Date(range.to) : undefined;
   const uploadId = params.uploadId ? parseInt(params.uploadId as string) || undefined : undefined;
 
   // Sorting
@@ -168,8 +175,9 @@ export default async function TransactionsPage({
 
       <FiltersClient
         initialSearch={search || ''}
-        initialFrom={(params.from as string) || ''}
-        initialTo={(params.to as string) || ''}
+        initialPeriod={period}
+        initialFrom={period === 'custom' ? customFrom : ''}
+        initialTo={period === 'custom' ? customTo : ''}
         initialType={typeFilter || ''}
         initialUncategorized={uncategorized}
         initialAccountIds={accountIds.map(String)}
@@ -178,7 +186,7 @@ export default async function TransactionsPage({
         sortCol={sortCol}
         sortDir={sortDir}
         uploadId={uploadId}
-        accounts={allAccounts.map(a => ({ id: a.id, name: a.name }))}
+        accounts={allAccounts.map(a => ({ id: a.id, name: a.name, color: a.color }))}
         categoryOptions={categoryOptions}
         tags={allTags.map(t => ({ id: t.id, name: t.name }))}
       />
