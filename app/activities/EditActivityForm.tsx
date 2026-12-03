@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { updateActivity } from '@/lib/actions/activities';
 import ActivityFields from './ActivityFields';
+import Icon from '@/app/components/Icon';
 
 type Activity = {
   id: number;
@@ -20,8 +21,14 @@ export default function EditActivityForm({ activity }: { activity: Activity }) {
 
   if (!editing) {
     return (
-      <button onClick={() => setEditing(true)} className="btn btn-secondary btn-sm card-corner-action">
-        Edit
+      <button
+        type="button"
+        onClick={() => setEditing(true)}
+        className="icon-btn card-corner-action"
+        title="Edit"
+        aria-label={`Edit ${activity.name}`}
+      >
+        <Icon name="edit" />
       </button>
     );
   }

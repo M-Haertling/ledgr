@@ -110,7 +110,9 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
 
       {uniqueTransactions.length > 0 && (
         <div className="card mb-4">
-          <h2 className="card-title">All linked transactions ({uniqueTransactions.length})</h2>
+          <h2 className="card-title">
+            All linked transactions <span className="section-title-count">({uniqueTransactions.length})</span>
+          </h2>
           <div className="table-container">
             <table className="table">
               <thead>
