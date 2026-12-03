@@ -1,12 +1,12 @@
 'use client';
 
-import { readableTextColor } from '@/lib/utils/color';
 import CategoryDot from '@/app/components/CategoryDot';
 import { useEffect, useRef, useState } from 'react';
 import { attachTagToCategory, detachTagFromCategory } from '@/lib/actions/tags';
 
 type Category = { id: number; name: string; color: string | null };
 
+/** A tag's auto-tag categories: dot + name chips with remove buttons, and a "+ Link category" menu. */
 export default function CategoryTagManager({
   tagId,
   allCategories,
@@ -28,12 +28,15 @@ export default function CategoryTagManager({
     const onDown = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false); };
     const close = () => setMenuOpen(false);
     document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
     window.addEventListener('scroll', close, true);
     window.addEventListener('resize', close);
     return () => {
       document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
       window.removeEventListener('scroll', close, true);
       window.removeEventListener('resize', close);
     };
@@ -61,17 +64,15 @@ export default function CategoryTagManager({
         const cat = allCategories.find(c => c.id === cid);
         if (!cat) return null;
         return (
-          <span
-            key={cid}
-            className="tag-badge"
-            style={cat.color ? { backgroundColor: cat.color, color: readableTextColor(cat.color), borderColor: 'transparent' } : undefined}
-          >
+          <span key={cid} className="tag-badge category-chip">
+            <CategoryDot color={cat.color} />
             {cat.name}
             <button
+              type="button"
               className="tag-badge-remove"
-              style={{ color: 'inherit', opacity: 0.7 }}
               onClick={() => handleDetach(cid)}
               disabled={pending === cid}
+              aria-label={`Unlink ${cat.name}`}
               title="Remove category link"
             >
               ×
@@ -101,7 +102,7 @@ export default function CategoryTagManager({
                   key={c.id}
                   type="button"
                   role="menuitem"
-                  className="overflow-menu-item"
+                  className="overflow-menu-item category-chip-option"
                   onClick={() => { setMenuOpen(false); handleAttach(c.id); }}
                 >
                   <CategoryDot color={c.color} />
@@ -113,7 +114,7 @@ export default function CategoryTagManager({
         </div>
       )}
       {linked.length === 0 && unlinkedCategories.length === 0 && (
-        <span className="text-muted text-sm">No categories available</span>
+        <span className="form-hint">No categories available</span>
       )}
     </div>
   );

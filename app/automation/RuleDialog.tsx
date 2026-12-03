@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react';
 import Modal from '@/app/components/Modal';
 import CategorySelectOptions from './CategorySelectOptions';
 import { previewRule, saveRule, type RulePreview, type SaveRuleResult } from '@/lib/actions/rules';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import { pluralize } from '@/lib/utils/text';
 
@@ -99,7 +99,7 @@ export default function RuleDialog({
 
   const footer = (
     <>
-      {error && !error.field && <span className="rule-form-error modal-footer-start">{error.message}</span>}
+      {error && !error.field && <span className="form-error modal-footer-start">{error.message}</span>}
       <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSaving}>
         Cancel
       </button>
@@ -132,17 +132,17 @@ export default function RuleDialog({
             aria-invalid={error?.field === 'pattern'}
           />
           {error?.field === 'pattern' ? (
-            <div className="rule-form-error">{error.message}</div>
+            <div className="form-error">{error.message}</div>
           ) : (
-            <div className="rule-form-hint">Case-insensitive. Use <code>*</code> as a wildcard.</div>
+            <div className="form-hint">Case-insensitive. Use <code>*</code> as a wildcard.</div>
           )}
 
           {draft.pattern.trim() && (
             <div className="rule-preview">
               {previewLoading && !preview ? (
-                <span className="rule-form-hint">Checking…</span>
+                <span className="form-hint">Checking…</span>
               ) : preview && preview.matchCount === 0 ? (
-                <span className="rule-form-hint">No existing transactions match.</span>
+                <span className="form-hint">No existing transactions match.</span>
               ) : preview ? (
                 <>
                   <div className={`rule-preview-summary${previewLoading ? ' is-loading' : ''}`}>
@@ -154,14 +154,14 @@ export default function RuleDialog({
                   <ul className="rule-preview-samples">
                     {preview.samples.map(s => (
                       <li key={s.id}>
-                        <span className="rule-preview-date">{formatDate(s.date)}</span>
+                        <span className="rule-preview-date">{formatRowDate(s.date)}</span>
                         <span className="rule-preview-desc" title={s.description}>{s.description}</span>
                         <TxAmount amount={s.amount} isCredit={s.isCredit} className="rule-preview-amount" />
                       </li>
                     ))}
                   </ul>
                   {preview.matchCount > preview.samples.length && (
-                    <div className="rule-form-hint">
+                    <div className="form-hint">
                       +{(preview.matchCount - preview.samples.length).toLocaleString()} more
                     </div>
                   )}
@@ -184,7 +184,7 @@ export default function RuleDialog({
               <option value="">Choose a category…</option>
               <CategorySelectOptions options={categoryOptions} />
             </select>
-            {error?.field === 'categoryId' && <div className="rule-form-error">{error.message}</div>}
+            {error?.field === 'categoryId' && <div className="form-error">{error.message}</div>}
           </div>
 
           <div className="form-group">
@@ -225,15 +225,15 @@ export default function RuleDialog({
               value={Number.isFinite(draft.priority) ? draft.priority : ''}
               onChange={e => set('priority', e.target.value === '' ? 0 : parseInt(e.target.value))}
             />
-            <div className="rule-form-hint">Higher wins when several rules match.</div>
+            <div className="form-hint">Higher wins when several rules match.</div>
           </div>
         </div>
 
         {tags.length > 0 && (
           <div className="form-group mb-0">
-            <label className="form-label">Also add tags</label>
+            <span className="form-label">Also add tags</span>
             <div className="rule-tag-picker" role="group" aria-label="Tags to add">
-              {draft.tagIds.length === 0 && <span className="rule-form-hint mt-0">Click a tag to add it:</span>}
+              {draft.tagIds.length === 0 && <span className="form-hint mt-0">Click a tag to add it:</span>}
               {tags.map(t => {
                 const on = draft.tagIds.includes(t.id);
                 return (

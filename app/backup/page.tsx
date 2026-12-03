@@ -13,7 +13,7 @@ export default function BackupRestorePage() {
       {/* Bulk export */}
       <div className="card mb-4">
         <h2 className="card-title">Bulk export</h2>
-        <p className="list-item-subtitle mb-4">
+        <p className="form-hint mb-4">
           Download all {BACKUP_TABLES.length} tables as a single ZIP file with standard CSV filenames, ready to restore
           on any instance.
         </p>

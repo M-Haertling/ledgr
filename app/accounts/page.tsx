@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { db } from '@/lib/db';
 import { accounts } from '@/lib/db/schema';
 import { createAccount, deleteAccount, updateAccount } from '@/lib/actions/accounts';
-import { desc } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { getAccountSummaries } from '@/lib/api/dashboard';
 import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
 import EditAccountForm from './EditAccountForm';
@@ -21,7 +21,7 @@ const COLUMNS: SetupColumn[] = [
 
 export default async function AccountsPage() {
   const [allAccounts, summaries] = await Promise.all([
-    db.query.accounts.findMany({ orderBy: [desc(accounts.createdAt)] }),
+    db.query.accounts.findMany({ orderBy: [asc(accounts.name)] }),
     getAccountSummaries(),
   ]);
   const summaryById = new Map(summaries.map((s) => [s.id, s]));
@@ -35,11 +35,11 @@ export default async function AccountsPage() {
           <NewItemDialog label="New account" title="New account">
             <form action={createAccount} className="dialog-form">
               <div className="form-group">
-                <label htmlFor="name" className="form-label">Account Name</label>
+                <label htmlFor="name" className="form-label">Account name</label>
                 <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Main Checking" required />
               </div>
               <div className="form-group">
-                <label htmlFor="type" className="form-label">Account Type</label>
+                <label htmlFor="type" className="form-label">Account type</label>
                 <select id="type" name="type" className="form-select" required>
                   {ACCOUNT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
@@ -53,8 +53,8 @@ export default async function AccountsPage() {
       />
 
       {allAccounts.length === 0 ? (
-        <div className="card">
-          <p className="text-muted">No accounts yet. Add one with the New account button.</p>
+        <div className="card empty-state">
+          <p>No accounts yet. Add one with the New account button.</p>
         </div>
       ) : (
         <SetupTable columns={COLUMNS}>

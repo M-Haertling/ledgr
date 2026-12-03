@@ -7,6 +7,7 @@ import { formatRowDate } from '@/lib/utils/date';
 import { findTransferPairs, linkTransferPairs } from '@/lib/actions/transactions';
 import type { TransferMatchRow } from '@/lib/utils/transferMatching';
 import type { TransferPairsReport } from '@/lib/api/transferMatching';
+import { pluralize } from '@/lib/utils/text';
 
 const pairKey = (outId: number, inId: number) => `${outId}:${inId}`;
 
@@ -83,7 +84,7 @@ export default function FindTransfersDialog({
         <>
           <button type="button" className="btn btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="button" className="btn btn-primary" onClick={link} disabled={saving || checked.size === 0}>
-            {saving ? 'Linking…' : `Link ${checked.size} pair${checked.size === 1 ? '' : 's'}`}
+            {saving ? 'Linking…' : `Link ${pluralize(checked.size, 'pair')}`}
           </button>
         </>
       }
@@ -112,7 +113,7 @@ export default function FindTransfersDialog({
                   <Leg row={p.out} label="From" />
                   <span className="transfer-pair-amount">
                     <TxAmount amount={p.out.amount} isCredit={false} type="transfer" />
-                    {p.daysApart > 0 && <span className="transfer-leg-meta">{p.daysApart} day{p.daysApart === 1 ? '' : 's'} apart</span>}
+                    {p.daysApart > 0 && <span className="transfer-leg-meta">{pluralize(p.daysApart, 'day')} apart</span>}
                   </span>
                   <Leg row={p.in} label="To" />
                 </label>
@@ -125,7 +126,7 @@ export default function FindTransfersDialog({
       {result && result.unpaired.length > 0 && (
         <details className="mt-4">
           <summary className="text-muted">
-            {result.unpaired.length} transfer{result.unpaired.length === 1 ? '' : 's'} with no linked partner
+            {pluralize(result.unpaired.length, 'transfer')} with no linked partner
           </summary>
           <p className="form-hint">
             These are already marked as transfers, so they don&apos;t count as spending or income, but their other leg wasn&apos;t
@@ -148,7 +149,7 @@ export default function FindTransfersDialog({
       {result && result.ambiguous.length > 0 && (
         <details className="mt-4">
           <summary className="text-muted">
-            {result.ambiguous.length} row{result.ambiguous.length === 1 ? '' : 's'} with more than one possible match
+            {pluralize(result.ambiguous.length, 'row')} with more than one possible match
           </summary>
           <p className="form-hint">
             Link these one at a time: click the row&apos;s Type cell and choose Transfer to pick its partner.
@@ -160,7 +161,7 @@ export default function FindTransfersDialog({
                 <span className="transfer-leg-desc" title={row.description}>{row.description}</span>
                 <span className="transfer-leg-meta">{row.accountName}</span>
                 <TxAmount amount={row.amount} isCredit={row.isCredit} />
-                <span className="transfer-leg-meta">{candidates} matches</span>
+                <span className="transfer-leg-meta">{pluralize(candidates, 'match', 'matches')}</span>
               </li>
             ))}
           </ul>

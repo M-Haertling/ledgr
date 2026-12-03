@@ -144,9 +144,10 @@ export default function FiltersClient({
   return (
     <div className="card mb-4">
       <div className="flex gap-4 items-end flex-wrap">
-        <div className="form-group" style={{ flex: 2, minWidth: '180px' }}>
-          <label className="form-label">Search</label>
+        <div className="form-group filter-field-search">
+          <label className="form-label" htmlFor="tx-filter-search">Search</label>
           <input
+            id="tx-filter-search"
             type="text"
             className="form-input"
             placeholder="Search description & notes (use * as wildcard)"
@@ -155,18 +156,20 @@ export default function FiltersClient({
             title="Search description and notes. Use * as wildcard (e.g., 'AMAZ*' matches 'AMAZON')"
           />
         </div>
-        <div className="form-group" style={{ minWidth: '120px' }}>
-          <label className="form-label">From</label>
+        <div className="form-group filter-field-date">
+          <label className="form-label" htmlFor="tx-filter-from">From</label>
           <input
+            id="tx-filter-from"
             type="date"
             className="form-input"
             value={from}
             onChange={e => { setFrom(e.target.value); apply({ from: e.target.value }); }}
           />
         </div>
-        <div className="form-group" style={{ minWidth: '120px' }}>
-          <label className="form-label">To</label>
+        <div className="form-group filter-field-date">
+          <label className="form-label" htmlFor="tx-filter-to">To</label>
           <input
+            id="tx-filter-to"
             type="date"
             className="form-input"
             value={to}
@@ -174,15 +177,16 @@ export default function FiltersClient({
           />
         </div>
         <div className="form-group">
-          <label className="form-label">Type</label>
+          <label className="form-label" htmlFor="tx-filter-type">Type</label>
           <select
+            id="tx-filter-type"
             className="form-select"
             value={type}
             onChange={e => { setType(e.target.value); apply({ type: e.target.value }); }}
           >
             <option value="">All</option>
-            <option value="credit">Credits</option>
-            <option value="debit">Debits</option>
+            <option value="credit">Money in</option>
+            <option value="debit">Money out</option>
             <option value="transfer">Transfers</option>
           </select>
         </div>

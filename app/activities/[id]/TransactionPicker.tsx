@@ -2,7 +2,7 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import { linkTransaction, unlinkTransaction, getTransactionsForPicker } from '@/lib/actions/activities';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 
@@ -90,7 +90,7 @@ export default function TransactionPicker({
                 disabled={isPending}
               >
                 <span className="pick-check">{isLinked ? '✓' : '+'}</span>
-                <span className="pick-date">{formatDate(tx.date)}</span>
+                <span className="pick-date">{formatRowDate(tx.date)}</span>
                 <span className="pick-main">{tx.description}</span>
                 <span className="pick-meta">{tx.account.name}</span>
                 <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} className="pick-amount" />

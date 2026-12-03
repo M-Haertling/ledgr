@@ -11,9 +11,10 @@ import SplitPicker from './SplitPicker';
 import TransferLinkPicker from './TransferLinkPicker';
 import ActivityPickerDialog from './ActivityPickerDialog';
 import { getTransactionSplits, type SplitItem } from '@/lib/actions/transactions';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
 import TxAmount from '@/app/components/TxAmount';
+import CategoryDot from '@/app/components/CategoryDot';
 
 function normalizeDesc(desc: string): string {
   return desc
@@ -304,11 +305,11 @@ export default function TransactionsTable({
                   />
                 </td>
                 <td className="c-date">
-                  {formatDate(tx.date)}
+                  {formatRowDate(tx.date)}
                 </td>
                 {showEntryDate && (
                   <td className="c-entry">
-                    {formatDate(tx.createdAt)}
+                    {formatRowDate(tx.createdAt)}
                   </td>
                 )}
                 <td className="tx-desc c-desc" title={tx.description}>
@@ -416,7 +417,14 @@ export default function TransactionsTable({
                         </td>
                         <td />
                         <td className="c-category">
-                          {item.category?.name ?? 'Uncategorized'}
+                          {item.category ? (
+                            <span className="category-label">
+                              <CategoryDot color={item.category.color} />
+                              {item.category.name}
+                            </span>
+                          ) : (
+                            <span className="chip-accent">Uncategorized</span>
+                          )}
                         </td>
                         <td />
                         <td className="c-amount">

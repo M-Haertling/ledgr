@@ -97,8 +97,8 @@ export default async function ActivityDetailPage({ params }: { params: Promise<{
       </div>
 
       {updates.length === 0 ? (
-        <div className="card mb-4">
-          <p className="text-muted">No updates yet. Add one above.</p>
+        <div className="card empty-state mb-4">
+          <p>No updates yet. Add one above.</p>
         </div>
       ) : (
         <div className="update-feed">

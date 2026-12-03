@@ -129,7 +129,7 @@ function CategoryEditor({
       >
         <option value="">Uncategorized</option>
         {suggested.length > 0 && (
-          <optgroup label="— Suggested —">
+          <optgroup label="Suggested">
             {suggested.map(cat => (
               <option key={cat.id} value={cat.id}>{cat.name}</option>
             ))}
@@ -139,7 +139,7 @@ function CategoryEditor({
           group.parentName
             ? renderGroup(group.items, group.parentName)
             : group.items.length > 0
-              ? renderGroup(group.items, suggested.length > 0 ? '— All Categories —' : '— Ungrouped —')
+              ? renderGroup(group.items, suggested.length > 0 ? 'All categories' : 'Ungrouped')
               : null
         )}
       </select>

@@ -1,5 +1,5 @@
 /** Neutral color for categories that have none, so they don't read as disabled or misalign. */
-export const NEUTRAL_CATEGORY_COLOR = '#94a3b8';
+export const NEUTRAL_CATEGORY_COLOR = 'var(--neutral-category)';
 
 /**
  * The small color dot shown before a category or group name. Always rendered

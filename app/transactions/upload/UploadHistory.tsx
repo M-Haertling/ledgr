@@ -5,7 +5,7 @@ import Link from 'next/link';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { deleteUpload } from '@/lib/actions/uploads';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
 import DetailField from '@/app/components/DetailField';
 
@@ -36,8 +36,8 @@ const COLUMN_COUNT = 9;
 
 function dateRange(min: string | null, max: string | null) {
   if (!min || !max) return null;
-  const a = formatDate(min);
-  const b = formatDate(max);
+  const a = formatRowDate(min);
+  const b = formatRowDate(max);
   return a === b ? a : `${a} – ${b}`;
 }
 
@@ -65,7 +65,7 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
   };
 
   if (uploads.length === 0) {
-    return <p className="text-muted">No uploads yet.</p>;
+    return <div className="card empty-state"><p>No uploads yet.</p></div>;
   }
 
   return (
@@ -73,15 +73,15 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
       <table className="table table-uploads">
         <thead>
           <tr>
-            <th style={{ width: '2rem' }}><span className="sr-only">Details</span></th>
+            <th className="col-expand"><span className="sr-only">Details</span></th>
             <th>Uploaded</th>
             <th>Account</th>
             <th>File</th>
             <th title="Earliest – latest date of every row in the CSV, including rows skipped as duplicates">
-              File Dates
+              File dates
             </th>
             <th title="Earliest – latest date of the transactions this upload actually added (after dedup)">
-              Imported Dates
+              Imported dates
             </th>
             <th className="num">Transactions</th>
             <th className="num">Uncategorized</th>

@@ -2,7 +2,7 @@
 
 import Icon from '@/app/components/Icon';
 import { useState, useTransition } from 'react';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 import DetailField from '@/app/components/DetailField';
@@ -104,7 +104,7 @@ function TransferLegPanel({ heading, leg }: { heading: string; leg: PairedTransa
   return (
     <div className="detail-panel">
       <div className="detail-panel-heading">{heading}</div>
-      <DetailField label="Date">{formatDate(leg.date)}</DetailField>
+      <DetailField label="Date">{formatRowDate(leg.date)}</DetailField>
       <DetailField label="Description">{leg.description}</DetailField>
       <DetailField label="Amount">
         <TxAmount amount={leg.amount} isCredit={leg.isCredit} type="transfer" /> {leg.isCredit ? 'in' : 'out'}

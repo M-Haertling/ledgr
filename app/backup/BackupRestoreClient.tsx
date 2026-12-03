@@ -89,7 +89,7 @@ export default function BackupRestoreClient() {
       {/* Individual export */}
       <div className="card mb-4">
         <h2 className="card-title">Export one table</h2>
-        <p className="list-item-subtitle mb-4">
+        <p className="form-hint mb-4">
           Download a single table as a CSV file.
         </p>
         <div className="flex gap-2 items-center flex-wrap">
@@ -115,13 +115,13 @@ export default function BackupRestoreClient() {
       {/* Bulk restore */}
       <div className="card mb-4">
         <h2 className="card-title">Bulk restore</h2>
-        <p className="list-item-subtitle mb-4">
-          Select a directory containing CSV files exported from this app. Files are matched by name
+        <p className="form-hint mb-4">
+          Select a folder containing CSV files exported from this app. Files are matched by name
           and restored in dependency order automatically.
         </p>
         <div className="flex gap-2 items-center flex-wrap">
           <label className={`btn btn-primary${bulkLoading ? ' is-disabled' : ''}`}>
-            {bulkLoading ? 'Restoring…' : 'Select Directory'}
+            {bulkLoading ? 'Restoring…' : 'Select folder'}
             <input
               type="file"
               accept=".csv"
@@ -154,7 +154,7 @@ export default function BackupRestoreClient() {
       {/* Individual restore */}
       <div className="card">
         <h2 className="card-title">Restore one table</h2>
-        <p className="list-item-subtitle mb-4">
+        <p className="form-hint mb-4">
           Upload a single CSV file to restore one table. Existing records (same ID) are skipped.
           Restore in order: {RESTORE_ORDER_HINT}.
         </p>

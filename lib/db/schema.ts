@@ -229,7 +229,7 @@ export const activities = pgTable('activities', {
   id: serial('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description'),
-  status: text('status').notNull().default('TODO'),
+  status: text('status').notNull().default('To do'),
   type: text('type'),
   budget: decimal('budget'),
   createdAt: timestamp('created_at').defaultNow().notNull(),

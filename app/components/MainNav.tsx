@@ -31,7 +31,7 @@ const ITEMS: NavItem[] = [
       { href: '/transactions/upload', label: 'Upload' },
       { href: '/backup', label: 'Backup' },
       { href: '/admin', label: 'Admin' },
-      { href: '/api-docs', label: 'API Docs' },
+      { href: '/api-docs', label: 'API docs' },
     ],
   },
 ];

@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { db } from '@/lib/db';
 import { tags, categories, categoryTags } from '@/lib/db/schema';
 import { createTag, deleteTag, updateTag } from '@/lib/actions/tags';
-import { desc } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import EditTagForm from './EditTagForm';
 import PageHeader from '@/app/components/PageHeader';
 import NewItemDialog from '@/app/components/NewItemDialog';
@@ -20,7 +20,7 @@ const COLUMNS: SetupColumn[] = [
 
 export default async function TagsPage() {
   const [allTags, allCategories, allCategoryTags, tagUsage] = await Promise.all([
-    db.query.tags.findMany({ orderBy: [desc(tags.createdAt)] }),
+    db.query.tags.findMany({ orderBy: [asc(tags.name)] }),
     db.select().from(categories).orderBy(categories.name),
     db.select().from(categoryTags),
     getTagUsage(),
@@ -43,7 +43,7 @@ export default async function TagsPage() {
           <NewItemDialog label="New tag" title="New tag">
             <form action={createTag} className="dialog-form">
               <div className="form-group">
-                <label htmlFor="name" className="form-label">Tag Name</label>
+                <label htmlFor="name" className="form-label">Tag name</label>
                 <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Personal, Business, Vacation" required />
               </div>
               <div className="dialog-form-actions">
@@ -55,8 +55,8 @@ export default async function TagsPage() {
       />
 
       {allTags.length === 0 ? (
-        <div className="card">
-          <p className="text-muted">No tags yet. Add one with the New tag button.</p>
+        <div className="card empty-state">
+          <p>No tags yet. Add one with the New tag button.</p>
         </div>
       ) : (
         <SetupTable columns={COLUMNS}>

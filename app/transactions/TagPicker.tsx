@@ -87,6 +87,7 @@ export default function TagPicker({
       <button
         className={`tx-icon-btn${hasTags ? ' is-on' : ''}`}
         onClick={() => setDialogOpen(true)}
+        aria-label={hasTags ? 'Edit tags' : 'Add tags'}
         title={
           hasTags
             ? `Tags: ${[

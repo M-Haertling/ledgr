@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import ColorPicker from './ColorPicker';
+import ColorPicker, { PALETTE } from './ColorPicker';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { formatMoney } from '@/lib/utils/amount';
@@ -37,7 +37,7 @@ export default function EditCategoryForm({
   collapsible?: { collapsed: boolean; childCount: number; onToggle: () => void };
 }) {
   const [editing, setEditing] = useState(false);
-  const [color, setColor] = useState(category.color || '#6366f1');
+  const [color, setColor] = useState(category.color || PALETTE[0].color);
 
   if (editing) {
     return (
@@ -49,12 +49,11 @@ export default function EditCategoryForm({
               setEditing(false);
             }}
             className="inline-edit-form"
-            style={{ flexWrap: 'wrap', gap: '0.75rem' }}
           >
-            <input type="text" name="name" defaultValue={category.name} className="form-input" required autoFocus />
+            <input type="text" name="name" defaultValue={category.name} className="form-input" aria-label="Category name" required autoFocus />
             {parentOptions.length > 0 && (
-              <select name="parentId" className="form-input" defaultValue={category.parentId ?? ''}>
-                <option value="">— No Group —</option>
+              <select name="parentId" className="form-select" aria-label="Group" defaultValue={category.parentId ?? ''}>
+                <option value="">No group</option>
                 {(() => {
                   const opts = parentOptions.filter(p => p.id !== category.id);
                   const groups = opts.filter(p => p.isGroup);
@@ -62,12 +61,12 @@ export default function EditCategoryForm({
                   return (
                     <>
                       {groups.length > 0 && (
-                        <optgroup label="Existing Groups">
+                        <optgroup label="Existing groups">
                           {groups.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </optgroup>
                       )}
                       {others.length > 0 && (
-                        <optgroup label="Other Categories">
+                        <optgroup label="Other categories">
                           {others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                         </optgroup>
                       )}
@@ -108,7 +107,9 @@ export default function EditCategoryForm({
           {collapsible && <span className="setup-group-count">{collapsible.childCount}</span>}
         </div>
       </td>
-      <td className="num" title={`Transactions${rolledUp}`}>{usage.transactionCount.toLocaleString()}</td>
+      <td className="num" title={`Transactions${rolledUp}`}>
+        {usage.transactionCount === 0 ? <span className="text-muted">—</span> : usage.transactionCount.toLocaleString()}
+      </td>
       <td className="num" title={`Net spend this year${rolledUp}`}>
         {usage.ytdSpend === 0 ? <span className="text-muted">—</span> : formatMoney(usage.ytdSpend)}
       </td>

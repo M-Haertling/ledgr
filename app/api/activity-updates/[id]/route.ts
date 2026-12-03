@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { UpdateActivityUpdateBody } from '@/lib/schemas/activity-updates';
 import { syncActivityStatus } from '@/lib/api/activities';
+import { normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -39,7 +40,7 @@ export async function PUT(req: Request, { params }: Params) {
 
     const { content, date, newStatus } = result.data;
     const [updated] = await db.update(activityUpdates)
-      .set({ content, newStatus: newStatus ?? null, date: new Date(date) })
+      .set({ content, newStatus: newStatus ? normalizeActivityStatus(newStatus) : null, date: new Date(date) })
       .where(eq(activityUpdates.id, updateId))
       .returning();
 

@@ -7,6 +7,7 @@ import { formatMoney, moneyClass } from '@/lib/utils/amount';
 import { pluralize } from '@/lib/utils/text';
 import StatusBadge from '@/app/components/StatusBadge';
 import TxAmount from '@/app/components/TxAmount';
+import CategoryDot from '@/app/components/CategoryDot';
 import { formatLongDate, formatRowDate, formatMonth, formatMonthYear } from '@/lib/utils/date';
 import {
   findStaleAccounts,
@@ -65,13 +66,13 @@ export default async function Home() {
       <div className="card mb-4">
         <h2 className="card-title">Needs attention</h2>
         {attentionCount === 0 ? (
-          <p className="text-muted">Nothing needs attention — everything is categorized and up to date.</p>
+          <p className="empty-state">Nothing needs attention — everything is categorized and up to date.</p>
         ) : (
           <ul className="attention-list">
             {uncategorized > 0 && (
               <li>
                 <span>
-                  <strong>{pluralize(uncategorized, 'transaction')}</strong> {uncategorized === 1 ? 'needs' : 'need'} a category
+                  <strong>{pluralize(uncategorized, 'transaction')}</strong> without a category
                 </span>
                 <Link href="/transactions?uncategorized=true">Review →</Link>
               </li>
@@ -79,7 +80,7 @@ export default async function Home() {
             {unlinkedTransfers > 0 && (
               <li>
                 <span>
-                  <strong>{pluralize(unlinkedTransfers, 'likely transfer pair')}</strong> (such as card payments) {unlinkedTransfers === 1 ? 'isn’t' : 'aren’t'} linked yet
+                  <strong>{pluralize(unlinkedTransfers, 'likely transfer pair')}</strong> (such as card payments) not linked yet
                 </span>
                 <Link href="/transactions?findTransfers=1">Review →</Link>
               </li>
@@ -87,7 +88,7 @@ export default async function Home() {
             {staleGroups.map((group) => {
               const first = group[0];
               const when = first.lastImport
-                ? <>last imported {formatLongDate(first.lastImport)} <span className="text-muted">({first.daysAgo} days ago)</span></>
+                ? <>last imported {formatLongDate(first.lastImport)} <span className="text-muted">({pluralize(first.daysAgo ?? 0, 'day')} ago)</span></>
                 : 'never imported';
               return (
                 <li key={first.id}>
@@ -96,7 +97,7 @@ export default async function Home() {
                       <><strong>{first.name}</strong> {first.lastImport ? when : 'has never been imported'}</>
                     ) : (
                       <>
-                        <strong>{group.length} accounts</strong> {when}
+                        <strong>{pluralize(group.length, 'account')}</strong> {when}
                         <span className="attention-detail">{group.map((a) => a.name).join(' · ')}</span>
                       </>
                     )}
@@ -125,25 +126,25 @@ export default async function Home() {
           </h2>
           <div className="stat-value">{formatMoney(spending.spent)}</div>
           {spending.month && spending.prevMonth && (
-            <div className="list-item-subtitle">
+            <div className="form-hint">
               {formatMoney(spending.prevSpent)} in {formatMonth(spending.prevMonth)}
               {change != null && <> · {change >= 0 ? '+' : '−'}{Math.abs(change).toFixed(0)}%</>}
             </div>
           )}
           {spending.month && spending.lastTransactionDate && (
-            <div className="list-item-subtitle mt-1">
+            <div className="form-hint mt-1">
               Last complete month{hasNewerData && <> — newest transaction is {formatRowDate(spending.lastTransactionDate)}</>}.
               Net of refunds; transfers excluded.
             </div>
           )}
-          {!spending.month && <p className="text-muted">No spending recorded yet.</p>}
+          {!spending.month && <p className="empty-state">No spending recorded yet.</p>}
         </div>
 
         <div className="card">
           <h2 className="card-title mb-1">Accounts</h2>
-          <div className="list-item-subtitle mb-2">Net of imported transactions (credits − debits)</div>
+          <div className="form-hint mb-2">Net of imported transactions (credits − debits)</div>
           {accountSummaries.length === 0 ? (
-            <p className="text-muted">No accounts yet.</p>
+            <p className="empty-state">No accounts yet.</p>
           ) : (
             <ul className="account-net-list">
               {accountSummaries.map((a) => (
@@ -165,7 +166,7 @@ export default async function Home() {
           <Link href="/transactions">View all →</Link>
         </div>
         {recent.length === 0 ? (
-          <p className="text-muted">No transactions yet.</p>
+          <p className="empty-state">No transactions yet.</p>
         ) : (
           <div className="table-container">
             <table className="table table-stack">
@@ -186,7 +187,7 @@ export default async function Home() {
                     <td className="c-account text-muted">{t.account.name}</td>
                     <td className="c-category">
                       {t.category
-                        ? t.category.name
+                        ? <span className="category-label"><CategoryDot color={t.category.color} />{t.category.name}</span>
                         : t.type === 'transfer'
                           ? <span className="text-muted">Transfer</span>
                           : t.isSplit
@@ -210,7 +211,7 @@ export default async function Home() {
           <Link href="/activities">View all →</Link>
         </div>
         {activeActivities.length === 0 ? (
-          <p className="text-muted">No activities in progress.</p>
+          <p className="empty-state">No activities in progress.</p>
         ) : (
           <div className="activity-progress-list">
             {activeActivities.map((a) => (

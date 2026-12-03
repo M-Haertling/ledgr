@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDateOnly, formatDate, formatRowDate, formatLongDate, formatMonthYear, formatMonth } from '@/lib/utils/date';
+import { parseDateOnly, formatDate, formatRowDate, formatLongDate, formatMonthYear, formatMonth, monthLabelRange } from '@/lib/utils/date';
 
 describe('parseDateOnly', () => {
   it('parses ISO YYYY-MM-DD to UTC midnight of that day', () => {
@@ -57,5 +57,18 @@ describe('formatMonthYear / formatMonth', () => {
     expect(formatMonthYear(new Date('2026-04-01T00:00:00Z'))).toBe('April 2026');
     expect(formatMonth(new Date('2026-03-01T00:00:00Z'))).toBe('March');
     expect(formatMonthYear(null)).toBe('');
+  });
+});
+
+describe('monthLabelRange', () => {
+  it('returns the first and last day of a "Mon YYYY" label', () => {
+    expect(monthLabelRange('Mar 2026')).toEqual({ from: '2026-03-01', to: '2026-03-31' });
+    expect(monthLabelRange('Feb 2024')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+    expect(monthLabelRange('Dec 2025')).toEqual({ from: '2025-12-01', to: '2025-12-31' });
+  });
+
+  it('returns null for anything else', () => {
+    expect(monthLabelRange('March 2026')).toBeNull();
+    expect(monthLabelRange('')).toBeNull();
   });
 });

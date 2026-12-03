@@ -1,5 +1,4 @@
 'use client';
-import { formatMoney } from '@/lib/utils/amount';
 
 import {
   BarChart,
@@ -11,19 +10,10 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { monthLabelRange } from '@/lib/utils/date';
+import { AXIS_TICK, GRID_STROKE, TOOLTIP_PROPS, moneyTick } from './chartTheme';
 
 type DataPoint = { month: string; income: number; expenses: number };
-
-function parseMonthRange(monthStr: string): { from: string; to: string } {
-  const [mon, year] = monthStr.split(' ');
-  const monthIndex = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].indexOf(mon);
-  const from = new Date(Date.UTC(parseInt(year), monthIndex, 1));
-  const to = new Date(Date.UTC(parseInt(year), monthIndex + 1, 0));
-  return {
-    from: from.toISOString().split('T')[0],
-    to: to.toISOString().split('T')[0],
-  };
-}
 
 export default function SpendingIncomeChart({
   data,
@@ -37,12 +27,13 @@ export default function SpendingIncomeChart({
   tagIds?: string;
 }) {
   if (data.length === 0) {
-    return <p className="text-muted" style={{ padding: '1rem 0' }}>No data for this period.</p>;
+    return <p className="empty-state">No data for this period.</p>;
   }
 
   const openMonth = (month: string, type?: 'credit' | 'debit') => {
-    const { from, to } = parseMonthRange(month);
-    const p = new URLSearchParams({ from, to });
+    const range = monthLabelRange(month);
+    if (!range) return;
+    const p = new URLSearchParams(range);
     if (type) p.set('type', type);
     if (accountIds) p.set('accountIds', accountIds);
     if (categoryIds) p.set('categoryIds', categoryIds);
@@ -54,25 +45,25 @@ export default function SpendingIncomeChart({
     <div className="chart-container">
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={data} margin={{ top: 4, right: 16, left: 0, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-          <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-          <YAxis tickFormatter={(v) => formatMoney(Number(v)).replace(/\.00$/, '')} tick={{ fontSize: 12 }} />
-          <Tooltip formatter={(value) => formatMoney(Number(value))} />
-          <Legend itemSorter={null} />
+          <CartesianGrid strokeDasharray="3 3" stroke={GRID_STROKE} />
+          <XAxis dataKey="month" tick={AXIS_TICK} />
+          <YAxis width={64} tickFormatter={moneyTick} tick={AXIS_TICK} />
+          <Tooltip {...TOOLTIP_PROPS} cursor={{ fill: 'var(--surface-muted)' }} />
+          <Legend itemSorter={null} wrapperStyle={{ fontSize: 12 }} />
           <Bar
             dataKey="income"
             name="Income & credits"
-            fill="var(--success)"
+            fill="var(--money-in)"
             radius={[3, 3, 0, 0]}
-            style={{ cursor: 'pointer' }}
+            className="chart-clickable"
             onClick={(d) => openMonth((d as unknown as { month: string }).month, 'credit')}
           />
           <Bar
             dataKey="expenses"
             name="Spending"
-            fill="var(--danger)"
+            fill="var(--money-out)"
             radius={[3, 3, 0, 0]}
-            style={{ cursor: 'pointer' }}
+            className="chart-clickable"
             onClick={(d) => openMonth((d as unknown as { month: string }).month, 'debit')}
           />
         </BarChart>

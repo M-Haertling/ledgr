@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { deleteTemplate } from '@/lib/actions/mappings';
 import { parseCsvRows, repairSplitAmounts } from '@/lib/utils/csv';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
+import Icon from '@/app/components/Icon';
 
 type AmountMode = 'single' | 'split';
 type FailedRow = { rowNumber: number; row: string[]; reason: string };
@@ -174,8 +175,9 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     <div className="card">
       <form onSubmit={handleSubmit}>
         <div className="form-group">
-          <label className="form-label">Account</label>
+          <label className="form-label" htmlFor="upload-account">Account</label>
           <select
+            id="upload-account"
             className="form-select"
             value={accountId}
             onChange={(e) => {
@@ -192,9 +194,10 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
         {accountTemplates.length > 0 && (
           <div className="form-group">
-            <label className="form-label">Load saved template (optional)</label>
+            <label className="form-label" htmlFor="upload-template">Load saved template (optional)</label>
             <div className="flex gap-2 items-center">
               <select
+                id="upload-template"
                 className="form-select"
                 value={selectedTemplateId}
                 onChange={(e) => chooseTemplate(e.target.value)}
@@ -206,7 +209,10 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               </select>
               {selectedTemplateId && (
                 <ConfirmDeleteButton
-                  className="btn btn-danger"
+                  className="icon-btn icon-btn-danger"
+                  label={<Icon name="trash" />}
+                  confirmLabel="Delete?"
+                  title="Delete this template (click twice)"
                   onClick={() => {
                     const template = accountTemplates.find(t => t.id.toString() === selectedTemplateId);
                     if (template) handleDeleteTemplate(template.id);
@@ -218,8 +224,9 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
         )}
 
         <div className="form-group">
-          <label className="form-label">CSV file</label>
+          <label className="form-label" htmlFor="upload-file">CSV file</label>
           <input
+            id="upload-file"
             type="file"
             accept=".csv"
             className="form-input"
@@ -243,7 +250,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             <h3 className="section-title">Map CSV columns</h3>
 
             <div className="form-group">
-              <label className="form-label">Amount format</label>
+              <span className="form-label">Amount format</span>
               <div className="flex gap-4">
                 <label className="check-label">
                   <input
@@ -275,18 +282,19 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                 </label>
               </div>
               {amountMode === 'split' && (
-                <p className="list-item-subtitle mt-1">
+                <p className="form-hint mt-1">
                   A value in the credit column makes the row money in; a value in the debit column makes it money out.
                 </p>
               )}
             </div>
 
-            <p className="list-item-subtitle mb-4">Select which CSV column corresponds to each field.</p>
+            <p className="form-hint mb-4">Select which CSV column corresponds to each field.</p>
 
             {activeFields.map(field => (
               <div key={field.name} className="form-group">
-                <label className="form-label">{field.label}</label>
+                <label className="form-label" htmlFor={`map-${field.name}`}>{field.label}</label>
                 <select
+                  id={`map-${field.name}`}
                   className="form-select"
                   value={mapping[field.name] ?? ''}
                   onChange={(e) => {
@@ -306,7 +314,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                   ))}
                 </select>
                 {mapping[field.name] !== undefined && sampleRow && (
-                  <p className="list-item-subtitle mt-1">
+                  <p className="form-hint mt-1">
                     Sample: <strong>{sampleRow[mapping[field.name]] || '(empty)'}</strong>
                   </p>
                 )}
@@ -327,8 +335,9 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
               {saveTemplate && (
                 <div className="form-group mb-0">
-                  <label className="form-label">Template name</label>
+                  <label className="form-label" htmlFor="upload-template-name">Template name</label>
                   <input
+                    id="upload-template-name"
                     type="text"
                     className="form-input"
                     value={templateName}
@@ -469,7 +478,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                     className="btn btn-secondary w-full"
                     onClick={() => {
                       setResult(null);
-    setUploadError(null);
+                      setUploadError(null);
                       setFile(null);
                       setCsvData(null);
                     }}

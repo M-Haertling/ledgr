@@ -6,7 +6,7 @@ import {
   addTransactionsToUpdate,
   getActivityUpdatesForSelect,
 } from '@/lib/actions/activities';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import { pluralize } from '@/lib/utils/text';
 import Modal from '@/app/components/Modal';
 import StatusBadge from '@/app/components/StatusBadge';
@@ -155,7 +155,7 @@ export default function ActivityPickerDialog({
             ) : (
               updates.map((u) => eventItem(u.id, (
                 <>
-                  <span className="pick-date">{formatDate(u.date)}</span>
+                  <span className="pick-date">{formatRowDate(u.date)}</span>
                   <span className="pick-main">{u.content}</span>
                 </>
               )))

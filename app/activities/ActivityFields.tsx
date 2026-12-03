@@ -1,4 +1,4 @@
-import { ACTIVITY_STATUSES, ACTIVITY_TYPE_SUGGESTIONS } from '@/lib/utils/activityStatus';
+import { ACTIVITY_STATUSES, ACTIVITY_TYPE_SUGGESTIONS, DEFAULT_ACTIVITY_STATUS } from '@/lib/utils/activityStatus';
 
 export type ActivityFieldValues = {
   name?: string;
@@ -51,7 +51,7 @@ export default function ActivityFields({
       </div>
       <div className="form-group">
         <label htmlFor={id('status')} className="form-label">Status</label>
-        <select id={id('status')} name="status" defaultValue={defaults.status ?? 'TODO'} className="form-select">
+        <select id={id('status')} name="status" defaultValue={defaults.status ?? DEFAULT_ACTIVITY_STATUS} className="form-select">
           {ACTIVITY_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
       </div>

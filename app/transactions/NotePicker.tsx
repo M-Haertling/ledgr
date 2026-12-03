@@ -55,11 +55,11 @@ export default function NotePicker({
         }
       >
         <textarea
-          className="form-input"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Add notes for this transaction..."
-          style={{ minHeight: '120px', resize: 'vertical', fontFamily: 'inherit' }}
+          placeholder="Add notes for this transaction…"
+          aria-label="Note"
+          className="form-input note-textarea"
           disabled={isPending}
         />
       </Modal>

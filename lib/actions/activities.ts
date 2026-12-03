@@ -5,11 +5,12 @@ import { activities, activityUpdates, activityUpdateTransactions, activityTransa
 import { eq, and, asc, desc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { syncActivityStatus } from '@/lib/api/activities';
+import { DEFAULT_ACTIVITY_STATUS } from '@/lib/utils/activityStatus';
 
 export async function createActivity(formData: FormData) {
   const name = formData.get('name') as string;
   const description = formData.get('description') as string | null;
-  const status = (formData.get('status') as string) || 'TODO';
+  const status = (formData.get('status') as string) || DEFAULT_ACTIVITY_STATUS;
   const type = (formData.get('type') as string) || null;
   const budgetRaw = formData.get('budget') as string | null;
   const budget = budgetRaw ? budgetRaw : null;

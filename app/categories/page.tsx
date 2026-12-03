@@ -41,8 +41,8 @@ export default async function CategoriesPage() {
       />
 
       {allCategories.length === 0 ? (
-        <div className="card">
-          <p className="text-muted">No categories yet. Add one with the New category button.</p>
+        <div className="card empty-state">
+          <p>No categories yet. Add one with the New category button.</p>
         </div>
       ) : (
         <CategoriesTable

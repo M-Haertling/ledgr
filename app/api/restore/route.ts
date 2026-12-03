@@ -6,6 +6,7 @@ import {
 } from '@/lib/db/schema';
 import { NextResponse } from 'next/server';
 import { parseCsvRecords } from '@/lib/utils/csv';
+import { DEFAULT_ACTIVITY_STATUS, normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
 /** Restore key → table with a serial `id` whose sequence must be advanced after restore. */
 const SERIAL_TABLES: Record<string, string> = {
@@ -211,7 +212,7 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           name: r.name,
           description: r.description || null,
-          status: r.status || 'TODO',
+          status: r.status ? normalizeActivityStatus(r.status) : DEFAULT_ACTIVITY_STATUS,
           type: r.type || null,
           budget: r.budget || null,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
@@ -226,7 +227,7 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           activityId: parseInt(r.activity_id),
           content: r.content,
-          newStatus: r.new_status || null,
+          newStatus: r.new_status ? normalizeActivityStatus(r.new_status) : null,
           date: new Date(r.date),
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing();

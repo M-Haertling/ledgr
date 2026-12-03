@@ -46,8 +46,8 @@ export default function EditAccountForm({
             }}
             className="inline-edit-form"
           >
-            <input type="text" name="name" defaultValue={account.name} className="form-input" required autoFocus />
-            <select name="type" defaultValue={typeLabel} className="form-select">
+            <input type="text" name="name" defaultValue={account.name} className="form-input" aria-label="Account name" required autoFocus />
+            <select name="type" defaultValue={typeLabel} className="form-select" aria-label="Account type">
               {typeOptions.map((t) => (
                 <option key={t} value={t}>{t}</option>
               ))}
@@ -70,7 +70,7 @@ export default function EditAccountForm({
           <span className="setup-sub">{typeLabel}</span>
         </div>
       </td>
-      <td className="num">{transactionCount.toLocaleString()}</td>
+      <td className="num">{transactionCount === 0 ? <span className="text-muted">—</span> : transactionCount.toLocaleString()}</td>
       <td className={`num ${transactionCount === 0 ? '' : net < 0 ? 'money-out' : 'money-in'}`}>
         {transactionCount === 0 ? <span className="text-muted">—</span> : formatMoney(net, { signed: true })}
       </td>

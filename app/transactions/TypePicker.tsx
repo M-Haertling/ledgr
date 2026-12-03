@@ -8,7 +8,7 @@ import {
   revertTransactionFromTransfer,
   type TransferCandidate,
 } from '@/lib/actions/transactions';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import TxAmount from '@/app/components/TxAmount';
 import Modal from '@/app/components/Modal';
 
@@ -154,7 +154,7 @@ export default function TypePicker({
               <tbody>
                 {candidates.map((c) => (
                   <tr key={c.id} className={rowHighlight(c.date)}>
-                    <td className="nowrap">{formatDate(c.date)}</td>
+                    <td className="nowrap">{formatRowDate(c.date)}</td>
                     <td className="cell-ellipsis">{c.description}</td>
                     <td className="nowrap"><span className="badge">{c.account.name}</span></td>
                     <td className="num font-semibold">

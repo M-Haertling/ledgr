@@ -3,6 +3,7 @@ import { activityUpdates } from '@/lib/db/schema';
 import { NextResponse } from 'next/server';
 import { CreateActivityUpdateBody } from '@/lib/schemas/activity-updates';
 import { syncActivityStatus } from '@/lib/api/activities';
+import { normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -20,7 +21,7 @@ export async function POST(req: Request, { params }: Params) {
     const [created] = await db.insert(activityUpdates).values({
       activityId,
       content,
-      newStatus: newStatus ?? null,
+      newStatus: newStatus ? normalizeActivityStatus(newStatus) : null,
       date: new Date(date),
     }).returning();
 

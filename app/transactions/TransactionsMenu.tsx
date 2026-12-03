@@ -61,7 +61,7 @@ function Menu() {
       {findOpen && (
         <FindTransfersDialog
           onClose={closeFind}
-          onLinked={(n) => toast(n === 0 ? 'No pairs were linked' : `Linked ${n} transfer pair${n === 1 ? '' : 's'}`)}
+          onLinked={(n) => toast(n === 0 ? 'No pairs were linked' : `Linked ${pluralize(n, 'transfer pair')}`)}
         />
       )}
     </>

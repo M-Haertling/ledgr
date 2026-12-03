@@ -36,7 +36,7 @@ export default function EditTagForm({
             }}
             className="inline-edit-form"
           >
-            <input type="text" name="name" defaultValue={tag.name} className="form-input" required autoFocus />
+            <input type="text" name="name" defaultValue={tag.name} className="form-input" aria-label="Tag name" required autoFocus />
             <button type="submit" className="btn btn-primary btn-sm">Save</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
               Cancel

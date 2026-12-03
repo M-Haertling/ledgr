@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { deleteActivity } from '@/lib/actions/activities';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
 import BudgetBar from '@/app/components/BudgetBar';
 import MultiSelect from '@/app/components/MultiSelect';
 import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
@@ -146,8 +146,8 @@ export default function ActivitiesTable({ activities }: { activities: ActivityRo
                 </td>
                 <td><StatusBadge status={a.status} /></td>
                 <td>{a.type ? <span className="badge">{a.type}</span> : <Dash />}</td>
-                <td className="nowrap">{a.startDate ? formatDate(a.startDate) : <Dash />}</td>
-                <td className="nowrap">{a.endDate ? formatDate(a.endDate) : <Dash />}</td>
+                <td className="nowrap">{a.startDate ? formatRowDate(a.startDate) : <Dash />}</td>
+                <td className="nowrap">{a.endDate ? formatRowDate(a.endDate) : <Dash />}</td>
                 <td className="num">{a.updateCount}</td>
                 <td><BudgetBar spent={a.totalCost} budget={a.budget} /></td>
                 <td>

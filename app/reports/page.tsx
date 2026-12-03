@@ -16,12 +16,13 @@ import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { formatMoney } from '@/lib/utils/amount';
 import { formatLongDate } from '@/lib/utils/date';
+import { pluralize } from '@/lib/utils/text';
 import { getGroupSpending, getMonthlyGroupSpending, spendingWhere, type SpendingFilters } from '@/lib/api/spending';
 import { splitSpending, UNCATEGORIZED_IN, UNCATEGORIZED_OUT, type GroupSpendingRow } from '@/lib/utils/spending';
 
 /** Most series the over-time chart draws; the rest are folded into "Other". */
 const MAX_SERIES = 6;
-const OTHER_COLOR = '#64748b';
+const OTHER_COLOR = 'var(--chart-other)';
 
 const toIsoDay = (d: Date) => d.toISOString().split('T')[0];
 
@@ -209,11 +210,11 @@ export default async function ReportsPage({
           tags={allTags.map(t => ({ id: t.id, name: t.name }))}
         />
 
-        <div className="list-item-subtitle mt-2">
+        <div className="form-hint mt-2">
           Showing: {formatLongDate(from)} – {formatLongDate(to)}
-          {accountIds.length > 0 && ` · ${accountIds.length} account${accountIds.length > 1 ? 's' : ''}`}
-          {rawCategoryIds.length > 0 && ` · ${rawCategoryIds.length} categor${rawCategoryIds.length > 1 ? 'ies' : 'y'}`}
-          {tagIds.length > 0 && ` · ${tagIds.length} tag${tagIds.length > 1 ? 's' : ''}`}
+          {accountIds.length > 0 && ` · ${pluralize(accountIds.length, 'account')}`}
+          {rawCategoryIds.length > 0 && ` · ${pluralize(rawCategoryIds.length, 'category', 'categories')}`}
+          {tagIds.length > 0 && ` · ${pluralize(tagIds.length, 'tag')}`}
           {' · Transfers excluded'}
           {!includeUncategorized && ' · Uncategorized excluded'}
           {groupBy === 'parent' && ' · Grouped by parent'}
@@ -223,15 +224,15 @@ export default async function ReportsPage({
       {/* Summary cards: the same totals as the two lists below */}
       <div className="flex gap-4 mb-4 stack-sm">
         <a className="card w-full summary-card" href="#spending">
-          <div className="list-item-subtitle">Spending</div>
+          <div className="form-hint">Spending</div>
           <div className="summary-card-value money-out">{formatMoney(-totalSpending)}</div>
         </a>
         <a className="card w-full summary-card" href="#income">
-          <div className="list-item-subtitle">Income &amp; credits</div>
+          <div className="form-hint">Income &amp; credits</div>
           <div className="summary-card-value money-in">{formatMoney(totalCredits, { signed: true })}</div>
         </a>
         <div className="card w-full summary-card">
-          <div className="list-item-subtitle">Net</div>
+          <div className="form-hint">Net</div>
           <div className={`summary-card-value ${net >= 0 ? 'money-in' : 'money-out'}`}>{formatMoney(net, { signed: true })}</div>
         </div>
       </div>
@@ -250,7 +251,7 @@ export default async function ReportsPage({
       <div className="card mb-4" id="spending">
         <h2 className="card-title">Spending by {groupLabel}</h2>
         {spendingRows.length === 0 ? (
-          <p className="text-muted">No spending for this period.</p>
+          <p className="empty-state">No spending for this period.</p>
         ) : (
           <div className="breakdown-list">
             {spendingRows.map((r) => {
@@ -275,7 +276,7 @@ export default async function ReportsPage({
       {creditRows.length > 0 && (
         <div className="card mb-4" id="income">
           <h2 className="card-title">Income &amp; credits</h2>
-          <div className="list-item-subtitle mb-4">
+          <div className="form-hint mb-4">
             {groupBy === 'parent' ? 'Groups' : 'Categories'} where credits exceed spending — {formatMoney(totalCredits, { signed: true })} in total, not counted as spending above.
             Linked transfers (such as card payments) are never counted here.
           </div>
@@ -296,10 +297,10 @@ export default async function ReportsPage({
 
       <div className="card">
         <h2 className="card-title">Spending by account</h2>
-        <div className="list-item-subtitle">Debits per account (refunds and income not netted).</div>
+        <div className="form-hint">Debits per account (refunds and income not netted).</div>
         <div className="breakdown-list mt-4">
           {accountSpending.length === 0 ? (
-            <p className="text-muted">No data for this period.</p>
+            <p className="empty-state">No data for this period.</p>
           ) : (
             accountSpending.map((acc) => {
               const total = parseFloat(acc.total);

@@ -98,8 +98,9 @@ export default function ReportsFiltersClient({
       {preset === 'custom' && (
         <div className="flex gap-2 items-end flex-wrap mb-2">
           <div className="form-group mb-0">
-            <label className="form-label">From</label>
+            <label className="form-label" htmlFor="report-from">From</label>
             <input
+              id="report-from"
               type="date"
               className="form-input"
               value={from}
@@ -107,8 +108,9 @@ export default function ReportsFiltersClient({
             />
           </div>
           <div className="form-group mb-0">
-            <label className="form-label">To</label>
+            <label className="form-label" htmlFor="report-to">To</label>
             <input
+              id="report-to"
               type="date"
               className="form-input"
               value={to}

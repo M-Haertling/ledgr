@@ -81,3 +81,21 @@ export function formatMonthYear(value: Date | string | null | undefined): string
 export function formatMonth(value: Date | string | null | undefined): string {
   return formatDate(value, { month: 'long' });
 }
+
+const MONTH_ABBREVIATIONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * First and last day (`YYYY-MM-DD`) of a chart month label like `Mar 2026`
+ * (the `Mon YYYY` format the spending queries produce), or null if it isn't one.
+ */
+export function monthLabelRange(label: string): { from: string; to: string } | null {
+  const [mon, year] = label.trim().split(/\s+/);
+  const monthIndex = MONTH_ABBREVIATIONS.indexOf(mon);
+  const y = parseInt(year);
+  if (monthIndex < 0 || isNaN(y)) return null;
+  const iso = (d: Date) => d.toISOString().split('T')[0];
+  return {
+    from: iso(new Date(Date.UTC(y, monthIndex, 1))),
+    to: iso(new Date(Date.UTC(y, monthIndex + 1, 0))),
+  };
+}

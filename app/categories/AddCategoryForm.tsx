@@ -20,7 +20,7 @@ export default function AddCategoryForm({
     <form action={createAction} className="dialog-form">
       <div>
         <div className="form-group">
-          <label htmlFor="name" className="form-label">Category Name</label>
+          <label htmlFor="name" className="form-label">Category name</label>
           <input
             type="text"
             id="name"
@@ -33,17 +33,17 @@ export default function AddCategoryForm({
         {parentOptions.length > 0 && (
           <div className="form-group">
             <label htmlFor="parentId" className="form-label">Group (optional)</label>
-            <select id="parentId" name="parentId" className="form-input">
-              <option value="">— None —</option>
+            <select id="parentId" name="parentId" className="form-select">
+              <option value="">No group</option>
               {parentOptions.some(p => p.isGroup) && (
-                <optgroup label="Existing Groups">
+                <optgroup label="Existing groups">
                   {parentOptions.filter(p => p.isGroup).map(p => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </optgroup>
               )}
               {parentOptions.some(p => !p.isGroup) && (
-                <optgroup label="Other Categories">
+                <optgroup label="Other categories">
                   {parentOptions.filter(p => !p.isGroup).map(p => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
@@ -53,7 +53,7 @@ export default function AddCategoryForm({
           </div>
         )}
         <div className="form-group">
-          <label className="form-label">Color</label>
+          <span className="form-label">Color</span>
           <ColorPicker name="color" value={color} onChange={setColor} />
         </div>
         <div className="dialog-form-actions">

@@ -1,9 +1,13 @@
 import { z } from './z';
 import { ActivityUpdateSchema } from './activity-updates';
 import { TransactionSummarySchema } from './transactions';
-import { ACTIVITY_STATUSES } from '@/lib/utils/activityStatus';
+import { ACTIVITY_STATUSES, DEFAULT_ACTIVITY_STATUS, normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
-const StatusEnum = z.enum(ACTIVITY_STATUSES);
+// Accepts the legacy `TODO` spelling on input and stores `To do`.
+const StatusEnum = z.preprocess(
+  (v) => (typeof v === 'string' ? normalizeActivityStatus(v) : v),
+  z.enum(ACTIVITY_STATUSES),
+);
 
 export const ActivitySchema = z.object({
   id: z.number().int().openapi({ example: 1 }),
@@ -18,7 +22,7 @@ export const ActivitySchema = z.object({
 export const CreateActivityBody = z.object({
   name: z.string().min(1).openapi({ example: 'Summer Vacation 2026' }),
   description: z.string().nullable().optional().openapi({ example: 'Trip to the Pacific Northwest' }),
-  status: StatusEnum.optional().default('TODO'),
+  status: StatusEnum.optional().default(DEFAULT_ACTIVITY_STATUS),
   type: z.string().nullable().optional(),
   budget: z.number().positive().nullable().optional(),
 }).openapi('CreateActivityBody');
