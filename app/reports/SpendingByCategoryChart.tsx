@@ -8,9 +8,13 @@ import { AXIS_TICK, GRID_STROKE, TOOLTIP_PROPS, moneyTick } from './chartTheme';
 
 /**
  * One drawn series: `key` is its data column, `drill` the Transactions filters that
- * reproduce it (merged with the month's dates), or null for the folded "Other".
+ * reproduce it (merged with the month's dates), or null when no filter can (the
+ * folded "Other" when it includes uncategorized spending).
  */
 export type ChartSeries = { key: string; name: string; color: string; drill: Record<string, string> | null };
+
+/** What Recharts passes an `activeDot` render function. */
+type ActiveDotProps = { cx?: number; cy?: number; index?: number; value?: unknown; payload?: { month?: string } };
 
 /** A month's row: the label plus one numeric total per category key. */
 export type MonthlyCategoryRow = { month: string } & Record<string, string | number>;
@@ -58,8 +62,8 @@ export default function SpendingByCategoryChart({
     return <p className="empty-state">No data for this period.</p>;
   }
 
-  const openCategoryMonth = (month: string, drill: ChartSeries['drill']) => {
-    const range = monthLabelRange(month);
+  const openCategoryMonth = (month: string | undefined, drill: ChartSeries['drill']) => {
+    const range = month ? monthLabelRange(month) : null;
     if (!drill || !range) return;
     const p = new URLSearchParams({ ...range, ...drill });
     if (accountIds) p.set('accountIds', accountIds);
@@ -84,13 +88,36 @@ export default function SpendingByCategoryChart({
                 stroke={cat.color}
                 name={cat.name}
                 dot={false}
-                activeDot={{ r: 5, className: 'chart-clickable' }}
-                onClick={(d) => openCategoryMonth((d as unknown as { month: string }).month, cat.drill)}
+                // The hovered point is the click target: unlike the Line's own onClick
+                // (which isn't given the data point), it knows its month.
+                activeDot={(props: ActiveDotProps) => {
+                  // Only a point with spending behind it opens anything. Other dots
+                  // ignore the mouse, so where lines meet (several at $0) they never
+                  // cover a clickable one.
+                  const clickable = !!cat.drill && Number(props.value) > 0;
+                  return (
+                    <circle
+                      key={`${cat.key}-${props.index}`}
+                      cx={props.cx}
+                      cy={props.cy}
+                      r={5}
+                      fill={cat.color}
+                      stroke="var(--card-bg)"
+                      strokeWidth={2}
+                      className={clickable ? 'chart-clickable' : undefined}
+                      pointerEvents={clickable ? undefined : 'none'}
+                      onClick={clickable ? () => openCategoryMonth(props.payload?.month, cat.drill) : undefined}
+                    >
+                      {clickable && <title>{`${cat.name}, ${props.payload?.month}: open transactions`}</title>}
+                    </circle>
+                  );
+                }}
               />
             );
           })}
         </LineChart>
       </ResponsiveContainer>
+      <p className="form-hint mt-0">Click a point to open that month&apos;s transactions; click a legend entry to hide or show its line.</p>
       <div className="chart-legend">
         {categories.map((cat) => {
           const hidden = hiddenKeys.has(cat.key);

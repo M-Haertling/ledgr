@@ -133,7 +133,11 @@ export default async function ReportsPage({
     return { key: k, name: r.name, color: rowColor(r), drill: drillFor(r.key, r.categoryId) };
   });
   if (otherKeys.length > 0) {
-    chartSeries.push({ key: 'other', name: `Other (${otherKeys.length})`, color: OTHER_COLOR, drill: null });
+    // "Other" opens its folded categories together; uncategorized spending can't be
+    // combined with a category filter, so then it isn't clickable.
+    const folded = otherKeys.map((k) => rowByKey.get(k));
+    const otherIds = folded.every((r) => r?.categoryId != null) ? folded.map((r) => r!.categoryId).join(',') : '';
+    chartSeries.push({ key: 'other', name: `Other (${otherKeys.length})`, color: OTHER_COLOR, drill: otherIds ? { categoryIds: otherIds } : null });
   }
 
   const categoryOptions = buildCategoryOptions(allCategories);
