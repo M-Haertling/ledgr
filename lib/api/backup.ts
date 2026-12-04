@@ -87,6 +87,7 @@ export const tableExports: TableExport[] = [
       parent_transaction_id: r.parentTransactionId,
       is_split: r.isSplit,
       upload_id: r.uploadId,
+      occurrence: r.occurrence,
       created_at: r.createdAt.toISOString(),
     })),
   },

@@ -7,6 +7,7 @@ import Icon from '@/app/components/Icon';
 import { deleteUpload } from '@/lib/actions/uploads';
 import { formatRowDate } from '@/lib/utils/date';
 import { formatMoney } from '@/lib/utils/amount';
+import { pluralize } from '@/lib/utils/text';
 import DetailField from '@/app/components/DetailField';
 import { useAction } from '@/app/components/useAction';
 import AccountName from '@/app/components/AccountDot';
@@ -155,8 +156,8 @@ export default function UploadHistory({ uploads }: { uploads: UploadRow[] }) {
                       onClick={() => handleDelete(u.id)}
                       disabled={isPending}
                       className="icon-btn icon-btn-danger"
-                      label={deletingId === u.id ? 'Deleting…' : <Icon name="trash" />}
-                      confirmLabel={u.transactionCount > 0 ? `Delete ${u.transactionCount}?` : 'Remove?'}
+                      label={<Icon name="trash" />}
+                      confirmLabel={u.transactionCount > 0 ? `Delete ${pluralize(u.transactionCount, 'transaction')}?` : 'Remove?'}
                       title="Permanently delete this upload and every transaction it imported"
                     />
                   </td>

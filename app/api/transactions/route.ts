@@ -5,7 +5,7 @@ import type { PgColumn } from 'drizzle-orm/pg-core';
 import { NextResponse } from 'next/server';
 import { TransactionQueryParams, CreateTransactionBody } from '@/lib/schemas/transactions';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
-import { mapTransaction } from '@/lib/api/transactions';
+import { mapTransaction, nextOccurrence } from '@/lib/api/transactions';
 
 export async function GET(req: Request) {
   try {
@@ -87,12 +87,10 @@ export async function POST(req: Request) {
     }
     const { accountId, date, description, amount, isCredit, categoryId, notes } = result.data;
 
+    const key = { accountId, date: new Date(date), description, amount: Math.abs(amount).toString(), isCredit };
     const [created] = await db.insert(transactions).values({
-      accountId,
-      date: new Date(date),
-      description,
-      amount: Math.abs(amount).toString(),
-      isCredit,
+      ...key,
+      occurrence: await nextOccurrence(key),
       type: isCredit ? 'credit' : 'debit',
       categoryId: categoryId ?? null,
       notes: notes ?? null,

@@ -2,11 +2,12 @@
 
 import { db } from '@/lib/db';
 import { transactions, transactionTags } from '@/lib/db/schema';
-import { eq, inArray, and, isNull, or, asc } from 'drizzle-orm';
+import { eq, ne, inArray, and, isNull, or, asc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import {
   deduplicateTransactions as deduplicateHelper,
   updateTransactionCategory as updateCategoryHelper,
+  nextOccurrence,
 } from '@/lib/api/transactions';
 import { parseDateOnly } from '@/lib/utils/date';
 import {
@@ -42,12 +43,17 @@ export async function addTransaction(data: {
   categoryId?: number | null;
   notes?: string | null;
 }) {
-  await db.insert(transactions).values({
+  const key = {
     accountId: data.accountId,
     date: parseDateOnly(data.date) ?? new Date(data.date),
     description: data.description,
     amount: Math.abs(data.amount).toString(),
     isCredit: data.isCredit,
+  };
+  await db.insert(transactions).values({
+    ...key,
+    // A second identical transaction is a real one entered on purpose.
+    occurrence: await nextOccurrence(key),
     type: data.isCredit ? 'credit' : 'debit',
     categoryId: data.categoryId ?? null,
     notes: data.notes ?? null,
@@ -64,18 +70,39 @@ export type TransferCandidate = {
   account: { id: number; name: string; color: string | null };
 };
 
-export async function findTransferCandidates(transactionId: number): Promise<TransferCandidate[]> {
-  const [tx] = await db
-    .select()
-    .from(transactions)
-    .where(eq(transactions.id, transactionId));
-  if (!tx) return [];
+export type TransferCandidateMatch = TransferCandidate & {
+  /** Whole days between this candidate and the source transaction. */
+  daysApart: number;
+};
 
+export type TransferCandidates = {
+  /** The transaction being made a transfer; null if it no longer exists. */
+  source: TransferCandidate | null;
+  /** Possible other legs, closest date first (at most MAX_TRANSFER_CANDIDATES). */
+  candidates: TransferCandidateMatch[];
+};
+
+const MAX_TRANSFER_CANDIDATES = 20;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export async function findTransferCandidates(transactionId: number): Promise<TransferCandidates> {
+  const tx = await db.query.transactions.findFirst({
+    with: { account: true },
+    where: eq(transactions.id, transactionId),
+  });
+  if (!tx) return { source: null, candidates: [] };
+
+  // The other leg: same amount, opposite direction, a different account, not
+  // already paired elsewhere, and a top-level row (never a split parent or line item).
   const candidates = await db.query.transactions.findMany({
     with: { account: true },
     where: and(
       eq(transactions.amount, tx.amount),
       eq(transactions.isCredit, !tx.isCredit),
+      ne(transactions.accountId, tx.accountId),
+      ne(transactions.id, transactionId),
+      isNull(transactions.parentTransactionId),
+      eq(transactions.isSplit, false),
       or(
         isNull(transactions.transferPairId),
         eq(transactions.transferPairId, transactionId)
@@ -83,19 +110,22 @@ export async function findTransferCandidates(transactionId: number): Promise<Tra
     ),
   });
 
-  // The other leg of a transfer lives in a different account; closest date first.
-  const distance = (d: Date) => Math.abs(d.getTime() - tx.date.getTime());
-  return candidates
-    .filter(c => c.id !== transactionId && c.accountId !== tx.accountId)
-    .sort((a, b) => distance(a.date) - distance(b.date))
-    .map(c => ({
-      id: c.id,
-      date: c.date,
-      description: c.description,
-      amount: c.amount,
-      isCredit: c.isCredit,
-      account: { id: c.account.id, name: c.account.name, color: c.account.color },
-    }));
+  const toCandidate = (c: typeof tx): TransferCandidate => ({
+    id: c.id,
+    date: c.date,
+    description: c.description,
+    amount: c.amount,
+    isCredit: c.isCredit,
+    account: { id: c.account.id, name: c.account.name, color: c.account.color },
+  });
+
+  return {
+    source: toCandidate(tx),
+    candidates: candidates
+      .map(c => ({ ...toCandidate(c), daysApart: Math.round(Math.abs(c.date.getTime() - tx.date.getTime()) / DAY_MS) }))
+      .sort((a, b) => a.daysApart - b.daysApart || b.id - a.id)
+      .slice(0, MAX_TRANSFER_CANDIDATES),
+  };
 }
 
 export async function linkTransferPair(txId1: number, txId2: number): Promise<void> {
