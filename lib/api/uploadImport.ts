@@ -8,9 +8,15 @@ import {
   fileOccurrences,
   looksLikeBalanceLine,
   parseUploadRows,
+  readTemplateConfig,
   type ParsedRow,
   type UploadMapping,
 } from '@/lib/utils/uploadParsing';
+
+function sameMapping(a: UploadMapping, b: UploadMapping): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]) as Set<keyof UploadMapping>;
+  return [...keys].every(k => a[k] === b[k]);
+}
 
 /** `db` or the handle inside `db.transaction`, so planning can run in the import's transaction. */
 type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -164,10 +170,20 @@ export async function importUpload(input: UploadInput & {
   const templateName = input.templateName?.trim() || null;
 
   return db.transaction(async (tx) => {
+    const headerRow = input.hasHeader ? input.csvRows[0] ?? null : null;
     if (input.saveTemplate && templateName) {
-      const config = buildTemplateConfig(input.mapping, input.hasHeader ? input.csvRows[0] ?? null : null);
+      const config = buildTemplateConfig(input.mapping, headerRow);
       await tx.insert(mappings).values({ accountId: input.accountId, name: templateName, config })
         .onConflictDoUpdate({ target: [mappings.accountId, mappings.name], set: { config } });
+    } else if (templateName && headerRow) {
+      // A template saved before header names were remembered learns them the first
+      // time it's used unchanged, so from then on it matches columns by name.
+      const [existing] = await tx.select({ id: mappings.id, config: mappings.config }).from(mappings)
+        .where(and(eq(mappings.accountId, input.accountId), eq(mappings.name, templateName)));
+      const saved = existing ? readTemplateConfig(existing.config) : null;
+      if (saved && !saved.headers && sameMapping(saved.mapping, input.mapping)) {
+        await tx.update(mappings).set({ config: buildTemplateConfig(input.mapping, headerRow) }).where(eq(mappings.id, existing.id));
+      }
     }
 
     const { rows, nextOccurrence } = await planRows(tx, input, engine);

@@ -9,7 +9,7 @@ import Icon from '@/app/components/Icon';
 import { useAction } from '@/app/components/useAction';
 import UploadCheck, { defaultInclude } from './UploadCheck';
 import type { UploadPlan } from '@/lib/api/uploadImport';
-import { applyTemplate, readTemplateConfig, type TemplateConfig } from '@/lib/utils/uploadParsing';
+import { applyTemplate, buildTemplateConfig, readTemplateConfig, type TemplateConfig } from '@/lib/utils/uploadParsing';
 import { pluralize } from '@/lib/utils/text';
 
 type AmountMode = 'single' | 'split';
@@ -40,9 +40,12 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   const [plan, setPlan] = useState<UploadPlan | null>(null);
   const [include, setInclude] = useState<Set<number>>(new Set());
   const [checking, setChecking] = useState(false);
-  // Saved columns a chosen template couldn't find in this file's header.
+  // Saved columns (from a template or the last upload) this file's header doesn't have.
   const [templateMissing, setTemplateMissing] = useState<string[]>([]);
   const templateRef = useRef<TemplateConfig | null>(null);
+  // The mapping remembered from the last visit, with its header names, so it is
+  // matched to a new file by column name rather than position.
+  const rememberedRef = useRef<TemplateConfig | null>(null);
 
   // Any change to the file or mapping makes the check stale.
   useEffect(() => { setPlan(null); }, [csvData, mapping, accountId, hasHeader, amountMode]);
@@ -58,11 +61,14 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     if (saved) {
       try {
         const state = JSON.parse(saved);
-        setAccountId(state.accountId || accounts[0]?.id.toString() || '');
+        const restoredAccount = state.accountId || accounts[0]?.id.toString() || '';
+        setAccountId(restoredAccount);
         setMapping(state.mapping || {});
         setAmountMode(state.amountMode || 'single');
         setTemplateName(state.templateName || '');
         setHasHeader(state.hasHeader !== undefined ? state.hasHeader : true);
+        rememberedRef.current = state.mapping ? { mapping: state.mapping, headers: state.headers } : null;
+        selectDefaultTemplate(restoredAccount, null, state.hasHeader !== false);
       } catch {
         // Ignore JSON parse errors
       }
@@ -77,9 +83,10 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   useEffect(() => {
     if (skipFirstSave.current) { skipFirstSave.current = false; return; }
     try {
-      localStorage.setItem('uploadFormState', JSON.stringify({ accountId, mapping, amountMode, templateName, hasHeader }));
+      const { headers } = buildTemplateConfig(mapping, csvData && hasHeader ? csvData[0] ?? null : null);
+      localStorage.setItem('uploadFormState', JSON.stringify({ accountId, mapping, headers, amountMode, templateName, hasHeader }));
     } catch { /* storage unavailable */ }
-  }, [accountId, mapping, amountMode, templateName, hasHeader]);
+  }, [accountId, mapping, amountMode, templateName, hasHeader, csvData]);
 
   const clearFormState = () => {
     localStorage.removeItem('uploadFormState');
@@ -99,15 +106,28 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     setAmountMode(next.credit !== undefined || next.debit !== undefined || config.mapping.credit !== undefined || config.mapping.debit !== undefined ? 'split' : 'single');
   };
 
-  /** Choose a saved template and apply its column mapping. */
-  const chooseTemplate = (id: string) => {
+  /** Choose a saved template and apply its column mapping (to `rows`, the file if one is loaded). */
+  const chooseTemplate = (id: string, rows: string[][] | null = csvData, header = hasHeader) => {
     setSelectedTemplateId(id);
     const template = templates.find(t => t.id.toString() === id);
     if (!template) { templateRef.current = null; setTemplateMissing([]); return; }
     const config = readTemplateConfig(template.config);
     templateRef.current = config;
-    applyTemplateTo(config, csvData, hasHeader);
+    applyTemplateTo(config, rows, header);
     setTemplateName(template.name);
+  };
+
+  /**
+   * An account with exactly one template gets it automatically, so switching
+   * accounts never carries another bank's column positions across. With none or
+   * several, the template choice is cleared for the user to make.
+   */
+  const selectDefaultTemplate = (accId: string, rows: string[][] | null, header: boolean) => {
+    const list = templates.filter(t => t.accountId.toString() === accId);
+    if (list.length === 1) { chooseTemplate(list[0].id.toString(), rows, header); return; }
+    setSelectedTemplateId('');
+    templateRef.current = null;
+    setTemplateMissing([]);
   };
 
   const handleDeleteTemplate = async (templateId: number) => {
@@ -131,8 +151,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
         const rows = repairSplitAmounts(parseCsvRows(text).filter(row => row.length > 1));
         setCsvData(rows);
         setResult(null);
-        // A template chosen before the file was picked is matched against its header now.
+        // A template chosen before the file was picked is matched against its header
+        // now; without one, the remembered mapping is matched by header name, so the
+        // last bank's column positions are never applied to a different file.
         if (templateRef.current) applyTemplateTo(templateRef.current, rows, hasHeader);
+        else if (rememberedRef.current?.headers) applyTemplateTo(rememberedRef.current, rows, hasHeader);
       };
       reader.readAsText(selectedFile);
     }
@@ -246,7 +269,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             value={accountId}
             onChange={(e) => {
               setAccountId(e.target.value);
-              setSelectedTemplateId('');
+              selectDefaultTemplate(e.target.value, csvData, hasHeader);
             }}
             required
           >
@@ -284,11 +307,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                 />
               )}
             </div>
-            {templateMissing.length > 0 && (
-              <p className="form-error mt-1" role="alert">
-                This file has no {templateMissing.map(n => `"${n}"`).join(', ')} column, so {templateMissing.length === 1 ? 'that field is' : 'those fields are'} unmapped. Pick the right column below.
-              </p>
-            )}
           </div>
         )}
 
@@ -358,6 +376,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             </div>
 
             <p className="form-hint mb-4">Select which CSV column corresponds to each field.</p>
+            {templateMissing.length > 0 && (
+              <p className="form-error mb-4" role="alert">
+                This file has no {templateMissing.map(n => `"${n}"`).join(', ')} column, so {templateMissing.length === 1 ? 'that field is' : 'those fields are'} unmapped. Pick the right column below.
+              </p>
+            )}
 
             {activeFields.map(field => (
               <div key={field.name} className="form-group">

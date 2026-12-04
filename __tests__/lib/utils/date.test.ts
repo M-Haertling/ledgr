@@ -2,6 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { parseDateOnly, formatDate, formatRowDate, formatLongDate, formatMonthYear, formatMonth, monthLabelRange } from '@/lib/utils/date';
 
 describe('parseDateOnly', () => {
+  it('reads written-out dates but not free text with a number in it', () => {
+    expect(parseDateOnly('Jul 1, 2026')?.toISOString()).toBe('2026-07-01T00:00:00.000Z');
+    expect(parseDateOnly('LAST STATEMENT BAL FROM ACCT ENDING 0362')).toBeNull();
+    expect(parseDateOnly('SAMS CLUB #4783 GARLAND TX')).toBeNull();
+    expect(parseDateOnly('Posted')).toBeNull();
+  });
   it('parses ISO YYYY-MM-DD to UTC midnight of that day', () => {
     expect(parseDateOnly('2026-07-01')?.toISOString()).toBe('2026-07-01T00:00:00.000Z');
   });
