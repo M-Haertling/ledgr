@@ -351,7 +351,6 @@ export default function TransactionsTable({
                     transactionId={tx.id}
                     currentType={tx.type}
                     isCredit={tx.isCredit}
-                    date={tx.date}
                   />
                 </td>
                 <td className="c-amount">
