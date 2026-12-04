@@ -36,9 +36,15 @@ export function parseDateOnly(input: string | Date | null | undefined): Date | n
     return utcDate(year, +m[1], +m[2]);
   }
 
-  // Fallback: let the engine parse it, then keep only its UTC calendar day.
+  // Fallback for written-out dates ("Jul 1, 2026"): let the engine parse it, then
+  // keep only its UTC calendar day. Only when the text names a 4-digit year from
+  // 1900–2199 that the parse agrees with — engines turn arbitrary text with a
+  // trailing number into a date ("…ACCT ENDING 0362" → year 362).
+  const year = str.match(/\b(19|20|21)\d{2}\b/);
+  if (!year) return null;
   const d = new Date(str);
   if (isNaN(d.getTime())) return null;
+  if (d.getFullYear() !== +year[0] && d.getUTCFullYear() !== +year[0]) return null;
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
 }
 

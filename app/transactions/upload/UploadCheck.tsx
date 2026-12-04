@@ -73,6 +73,16 @@ export default function UploadCheck({
         </div>
       </div>
 
+      {summary.total > 0 && summary.failed === summary.total && (
+        <div className="alert alert-error mb-4" role="alert">
+          <strong>None of the rows could be read.</strong>
+          <p>The column mapping doesn&apos;t fit this file — check which columns are mapped to Date, Description and Amount above, then check the file again.</p>
+        </div>
+      )}
+      {summary.failed > 0 && summary.failed < summary.total && summary.failed * 2 >= summary.total && (
+        <p className="form-error mb-2">Most rows failed; the column mapping may not fit this file.</p>
+      )}
+
       {summary.flagged > 0 && (
         <p className="form-hint mb-2">
           Flagged rows are included unless you untick them. Identical rows in one file are usually real
