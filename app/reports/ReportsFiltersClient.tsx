@@ -85,7 +85,8 @@ export default function ReportsFiltersClient({
     if (s.categoryIds.length) params.set('categoryIds', s.categoryIds.join(','));
     if (s.tagIds.length) params.set('tagIds', s.tagIds.join(','));
     if (!s.includeUncategorized) params.set('includeUncategorized', 'false');
-    if (s.groupBy === 'parent') params.set('groupBy', 'parent');
+    // By group is the page's default, so only By category goes in the URL.
+    if (s.groupBy === 'category') params.set('groupBy', 'category');
     const qs = params.toString();
     router.push(`/reports${qs ? `?${qs}` : ''}`);
   }
