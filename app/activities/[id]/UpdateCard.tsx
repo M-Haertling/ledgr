@@ -3,24 +3,24 @@
 import { useState, useTransition } from 'react';
 import { updateActivityUpdate, deleteActivityUpdate, unlinkTransaction } from '@/lib/actions/activities';
 import TransactionPicker from './TransactionPicker';
+import StatusChangeSelect from './StatusChangeSelect';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import { formatDate } from '@/lib/utils/date';
-
-const STATUS_OPTIONS = ['', 'TODO', 'Planning', 'Started', 'Finished'];
-
-const STATUS_COLORS: Record<string, string> = {
-  TODO: '#94a3b8',
-  Planning: '#3b82f6',
-  Started: '#f59e0b',
-  Finished: '#22c55e',
-};
+import StatusBadge from '@/app/components/StatusBadge';
+import { formatLongDate, formatRowDate } from '@/lib/utils/date';
+import Icon from '@/app/components/Icon';
+import { sumTransactionCost, formatMoney } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type Transaction = {
   id: number;
   date: Date;
   description: string;
   amount: string;
-  account: { name: string };
+  isCredit: boolean;
+  type?: string | null;
+  account: { name: string; color: string | null };
 };
 
 type Update = {
@@ -31,153 +31,119 @@ type Update = {
   updateTransactions: { transaction: Transaction }[];
 };
 
+/** One update in an activity's timeline: header, content (inline-editable) and its linked transactions. */
 export default function UpdateCard({ update, activityId }: { update: Update; activityId: number }) {
   const [editing, setEditing] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
-  const linkedTransactionIds = new Set(update.updateTransactions.map((ut) => ut.transaction.id));
-
+  const linked = update.updateTransactions.map((ut) => ut.transaction);
   const dateStr = new Date(update.date).toISOString().split('T')[0];
-  const updateCost = update.updateTransactions.reduce((sum, ut) => sum + parseFloat(ut.transaction.amount), 0);
 
   function handleSave(formData: FormData) {
     startTransition(async () => {
-      await updateActivityUpdate(update.id, activityId, formData);
-      setEditing(false);
+      const result = await run(() => updateActivityUpdate(update.id, activityId, formData), { error: "Couldn't save the update. Nothing was changed." });
+      if (result.ok) setEditing(false);
     });
   }
 
   function handleDelete(formData: FormData) {
     startTransition(async () => {
-      await deleteActivityUpdate(update.id, activityId, formData);
+      await run(() => deleteActivityUpdate(update.id, activityId, formData), { error: "Couldn't delete the update." });
     });
   }
 
   return (
-    <div className="card" style={{ position: 'relative' }}>
-      {/* Header */}
-      <div className="flex gap-2" style={{ alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-        <div className="flex gap-2" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-            {formatDate(update.date, { year: 'numeric', month: 'short', day: 'numeric' })}
-          </span>
-          {update.newStatus && (
-            <span
-              className="badge"
-              style={{
-                backgroundColor: (STATUS_COLORS[update.newStatus] ?? '#94a3b8') + '22',
-                color: STATUS_COLORS[update.newStatus] ?? '#94a3b8',
-                borderColor: (STATUS_COLORS[update.newStatus] ?? '#94a3b8') + '44',
-              }}
-            >
-              → {update.newStatus}
-            </span>
-          )}
-          {update.updateTransactions.length > 0 && (
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-              ${updateCost.toFixed(2)}
-            </span>
-          )}
+    <div className="card update-card">
+      <div className="update-card-header">
+        <div className="update-card-meta">
+          <span className="update-card-date">{formatLongDate(update.date)}</span>
+          {update.newStatus && <StatusBadge status={update.newStatus} prefix="→" />}
+          {linked.length > 0 && <span className="text-muted text-sm">{formatMoney(sumTransactionCost(linked))}</span>}
         </div>
         {!editing && (
-          <div className="flex gap-2">
-            <button
-              className="btn btn-sm"
-              style={{ border: '1px solid var(--border)' }}
-              onClick={() => setEditing(true)}
-            >
-              Edit
+          <div className="row-actions">
+            <button type="button" className="icon-btn" title="Edit" aria-label="Edit update" onClick={() => setEditing(true)}>
+              <Icon name="edit" />
             </button>
-            <ConfirmDeleteButton action={handleDelete} disabled={isPending} />
+            <ConfirmDeleteButton
+              action={handleDelete}
+              disabled={isPending}
+              className="icon-btn icon-btn-danger"
+              label={<Icon name="trash" />}
+              confirmLabel="Delete?"
+              title="Delete (click twice)"
+            />
           </div>
         )}
       </div>
 
-      {/* Content */}
       {!editing ? (
-        <p style={{ margin: '0 0 0.75rem', whiteSpace: 'pre-wrap' }}>{update.content}</p>
+        <p className="update-card-content">{update.content}</p>
       ) : (
-        <form action={handleSave} style={{ marginBottom: '0.75rem' }}>
-          <div className="flex gap-4" style={{ flexWrap: 'wrap', marginBottom: '0.5rem' }}>
-            <div className="form-group" style={{ flex: '0 1 160px', marginBottom: 0 }}>
-              <label className="form-label">Date</label>
-              <input type="date" name="date" defaultValue={dateStr} className="form-input" required />
+        <form onSubmit={(e) => { e.preventDefault(); handleSave(new FormData(e.currentTarget)); }} className="mb-3">
+          <div className="form-row">
+            <div className="form-group form-group-inline">
+              <label className="form-label" htmlFor={`update-${update.id}-date`}>Date</label>
+              <input id={`update-${update.id}-date`} type="date" name="date" defaultValue={dateStr} className="form-input" required />
             </div>
-            <div className="form-group" style={{ flex: '0 1 180px', marginBottom: 0 }}>
-              <label className="form-label">Change Status To</label>
-              <select name="newStatus" defaultValue={update.newStatus ?? ''} className="form-select">
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s} value={s}>{s || '— no change —'}</option>
-                ))}
-              </select>
-            </div>
+            <StatusChangeSelect id={`update-${update.id}-status`} defaultValue={update.newStatus} />
           </div>
           <div className="form-group">
-            <label className="form-label">Content</label>
+            <label className="form-label" htmlFor={`update-${update.id}-content`}>Content</label>
             <textarea
+              id={`update-${update.id}-content`}
               name="content"
               defaultValue={update.content}
               className="form-input"
               rows={3}
               required
               autoFocus
-              style={{ resize: 'vertical' }}
             />
           </div>
           <div className="flex gap-2">
             <button type="submit" className="btn btn-primary btn-sm" disabled={isPending}>
               {isPending ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className="btn btn-sm" style={{ border: '1px solid var(--border)' }} onClick={() => setEditing(false)}>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
               Cancel
             </button>
           </div>
         </form>
       )}
 
-      {/* Linked Transactions */}
-      {update.updateTransactions.length > 0 && (
-        <div style={{ marginBottom: '0.75rem' }}>
-          <p style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.375rem' }}>
-            Linked Transactions
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            {update.updateTransactions.map(({ transaction }) => (
-              <div
-                key={transaction.id}
-                className="flex gap-2"
-                style={{ alignItems: 'center', fontSize: '0.8rem', padding: '0.375rem 0.5rem', background: 'var(--bg)', borderRadius: '0.375rem', border: '1px solid var(--border)' }}
-              >
-                <span style={{ color: 'var(--text-muted)' }}>{formatDate(transaction.date)}</span>
-                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{transaction.description}</span>
-                <span style={{ color: 'var(--text-muted)' }}>{transaction.account.name}</span>
-                <span style={{ fontWeight: 600 }}>${parseFloat(transaction.amount).toFixed(2)}</span>
+      {linked.length > 0 && (
+        <div className="mb-3">
+          <p className="section-label">Linked transactions</p>
+          <ul className="mini-tx-list">
+            {linked.map((transaction) => (
+              <li key={transaction.id}>
+                <span className="text-muted">{formatRowDate(transaction.date)}</span>
+                <span className="mini-tx-desc">{transaction.description}</span>
+                <AccountName account={transaction.account} />
+                <TxAmount amount={transaction.amount} isCredit={transaction.isCredit} type={transaction.type} className="font-semibold" />
                 <ConfirmDeleteButton
                   action={unlinkTransaction.bind(null, update.id, transaction.id)}
-                  label="✕"
-                  confirmLabel="✕"
-                  style={{ padding: '0.1rem 0.4rem', fontSize: '0.75rem' }}
-                  title="Remove"
+                  className="icon-btn icon-btn-danger"
+                  label={<Icon name="trash" />}
+                  confirmLabel="Remove?"
+                  title="Remove from update (click twice)"
                 />
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       )}
 
-      <button
-        className="btn btn-sm"
-        style={{ border: '1px solid var(--border)' }}
-        onClick={() => setShowPicker(true)}
-      >
-        Link Transactions
+      <button className="btn btn-secondary btn-sm" onClick={() => setShowPicker(true)}>
+        Link transactions
       </button>
 
       {showPicker && (
         <TransactionPicker
           updateId={update.id}
-          linkedIds={linkedTransactionIds}
+          linkedIds={new Set(linked.map((t) => t.id))}
           onClose={() => setShowPicker(false)}
         />
       )}

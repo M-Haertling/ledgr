@@ -2,16 +2,23 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import { linkTransaction, unlinkTransaction, getTransactionsForPicker } from '@/lib/actions/activities';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
+import TxAmount from '@/app/components/TxAmount';
+import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type Transaction = {
   id: number;
   date: Date;
   description: string;
   amount: string;
-  account: { name: string };
+  isCredit: boolean;
+  type?: string | null;
+  account: { name: string; color: string | null };
 };
 
+/** Modal with live search to link/unlink transactions to one activity update. */
 export default function TransactionPicker({
   updateId,
   linkedIds,
@@ -25,118 +32,77 @@ export default function TransactionPicker({
   const [results, setResults] = useState<Transaction[]>([]);
   const [linked, setLinked] = useState<Set<number>>(new Set(linkedIds));
   const [isPending, startTransition] = useTransition();
-  const [loading, setLoading] = useState(false);
+  const run = useAction();
+  // True until the first search (run on open) returns; typing sets it again.
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true);
     const timer = setTimeout(async () => {
-      const txs = await getTransactionsForPicker(search);
-      setResults(txs as Transaction[]);
+      const result = await run(() => getTransactionsForPicker(search), { error: "Couldn't search transactions." });
+      if (result.ok) setResults(result.value as Transaction[]);
       setLoading(false);
     }, 200);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, run]);
 
   function toggle(transactionId: number) {
     startTransition(async () => {
       if (linked.has(transactionId)) {
-        await unlinkTransaction(updateId, transactionId);
+        const result = await run(() => unlinkTransaction(updateId, transactionId), { error: "Couldn't unlink the transaction." });
+        if (!result.ok) return;
         setLinked((prev) => {
           const next = new Set(prev);
           next.delete(transactionId);
           return next;
         });
       } else {
-        await linkTransaction(updateId, transactionId);
-        setLinked((prev) => new Set(prev).add(transactionId));
+        const result = await run(() => linkTransaction(updateId, transactionId), { error: "Couldn't link the transaction." });
+        if (result.ok) setLinked((prev) => new Set(prev).add(transactionId));
       }
     });
   }
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div
-        className="card"
-        style={{ width: '100%', maxWidth: '640px', maxHeight: '80vh', display: 'flex', flexDirection: 'column', margin: '1rem' }}
-      >
-        <div className="flex gap-2" style={{ alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 600 }}>Link Transactions</h2>
-          <button className="btn btn-sm" style={{ border: '1px solid var(--border)' }} onClick={onClose}>
-            Close
-          </button>
-        </div>
-
-        <div className="form-group" style={{ marginBottom: '0.75rem' }}>
-          <input
-            type="text"
-            className="form-input"
-            placeholder="Search by description…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoFocus
-          />
-        </div>
-
-        <div style={{ overflowY: 'auto', flex: 1 }}>
-          {loading ? (
-            <p className="text-muted" style={{ padding: '0.5rem' }}>Loading…</p>
-          ) : results.length === 0 ? (
-            <p className="text-muted" style={{ padding: '0.5rem' }}>No transactions found.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-              {results.map((tx) => {
-                const isLinked = linked.has(tx.id);
-                return (
-                  <button
-                    key={tx.id}
-                    onClick={() => toggle(tx.id)}
-                    disabled={isPending}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.5rem 0.75rem',
-                      background: isLinked ? 'rgba(37,99,235,0.08)' : 'var(--bg)',
-                      border: isLinked ? '1px solid rgba(37,99,235,0.3)' : '1px solid var(--border)',
-                      borderRadius: '0.375rem',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      width: '100%',
-                    }}
-                  >
-                    <span style={{ width: '1.25rem', flexShrink: 0, color: isLinked ? 'var(--primary)' : 'var(--text-muted)', fontWeight: 700 }}>
-                      {isLinked ? '✓' : '+'}
-                    </span>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem', flexShrink: 0, width: '6rem' }}>
-                      {formatDate(tx.date)}
-                    </span>
-                    <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: '0.875rem' }}>
-                      {tx.description}
-                    </span>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', flexShrink: 0 }}>
-                      {tx.account.name}
-                    </span>
-                    <span style={{ fontWeight: 600, flexShrink: 0, fontSize: '0.875rem' }}>
-                      ${parseFloat(tx.amount).toFixed(2)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+    <Modal open onClose={onClose} title="Link transactions" width={640}>
+      <div className="form-group mb-3">
+        <input
+          type="text"
+          className="form-input"
+          placeholder="Search by description…"
+          value={search}
+          onChange={(e) => { setSearch(e.target.value); setLoading(true); }}
+          aria-label="Search transactions"
+          autoFocus
+        />
       </div>
-    </div>
+
+      {loading ? (
+        <p className="pick-empty">Loading…</p>
+      ) : results.length === 0 ? (
+        <p className="pick-empty">No transactions found.</p>
+      ) : (
+        <div className="pick-list">
+          {results.map((tx) => {
+            const isLinked = linked.has(tx.id);
+            return (
+              <button
+                key={tx.id}
+                type="button"
+                className={`pick-item${isLinked ? ' is-selected' : ''}`}
+                aria-pressed={isLinked}
+                onClick={() => toggle(tx.id)}
+                disabled={isPending}
+              >
+                <span className="pick-check">{isLinked ? '✓' : '+'}</span>
+                <span className="pick-date">{formatRowDate(tx.date)}</span>
+                <span className="pick-main">{tx.description}</span>
+                <AccountName account={tx.account} className="pick-meta" />
+                <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} className="pick-amount" />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </Modal>
   );
 }

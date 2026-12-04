@@ -1,13 +1,21 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import MultiSelect from './MultiSelect';
+import MultiSelect from '@/app/components/MultiSelect';
+import FilterBar from '@/app/components/FilterBar';
+import PeriodPicker, { type PeriodValue } from '@/app/components/PeriodPicker';
+import type { Period } from '@/lib/utils/period';
 
 type CategoryOption = { id: number; name: string; color?: string | null; isParent?: boolean; indent?: boolean };
 
+/** Transactions show every date unless a period is chosen. */
+const TRANSACTIONS_DEFAULT_PERIOD: Period = 'all';
+
 type FiltersClientProps = {
   initialSearch: string;
+  initialPeriod: Period;
+  /** Custom-period dates (YYYY-MM-DD); blank for presets. */
   initialFrom: string;
   initialTo: string;
   initialType: string;
@@ -17,13 +25,29 @@ type FiltersClientProps = {
   initialTagIds: string[];
   sortCol: string;
   sortDir: string;
-  accounts: { id: number; name: string }[];
+  /** Active upload filter (from the Upload History "View" link); kept by every change, dropped by Clear filters. */
+  uploadId?: number;
+  accounts: { id: number; name: string; color: string | null }[];
   categoryOptions: CategoryOption[];
   tags: { id: number; name: string }[];
 };
 
+type FilterState = {
+  search: string;
+  period: PeriodValue;
+  type: string;
+  uncategorized: boolean;
+  accountIds: string[];
+  categoryIds: string[];
+  tagIds: string[];
+};
+
+const SEARCH_DEBOUNCE_MS = 350;
+
+/** The Transactions filter row (shared `FilterBar`). Filters apply as they change; search is debounced. */
 export default function FiltersClient({
   initialSearch,
+  initialPeriod,
   initialFrom,
   initialTo,
   initialType,
@@ -33,13 +57,14 @@ export default function FiltersClient({
   initialTagIds,
   sortCol,
   sortDir,
+  uploadId,
   accounts,
   categoryOptions,
   tags,
 }: FiltersClientProps) {
+  const initialPeriodValue: PeriodValue = { period: initialPeriod, from: initialFrom, to: initialTo };
   const [search, setSearch] = useState(initialSearch);
-  const [from, setFrom] = useState(initialFrom);
-  const [to, setTo] = useState(initialTo);
+  const [period, setPeriod] = useState<PeriodValue>(initialPeriodValue);
   const [type, setType] = useState(initialType);
   const [uncategorized, setUncategorized] = useState(initialUncategorized);
   const [accountIds, setAccountIds] = useState<string[]>(initialAccountIds);
@@ -47,147 +72,149 @@ export default function FiltersClient({
   const [tagIds, setTagIds] = useState<string[]>(initialTagIds);
 
   const router = useRouter();
+  const lastPushedSearch = useRef(initialSearch);
 
-  useEffect(() => {
+  // Re-sync from the URL (back/forward, links) during render whenever the
+  // incoming filters change, instead of mirroring props in effects.
+  const incomingKey = JSON.stringify([
+    initialSearch, initialPeriod, initialFrom, initialTo, initialType, initialUncategorized,
+    initialAccountIds, initialCategoryIds, initialTagIds,
+  ]);
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
     setSearch(initialSearch);
-    setFrom(initialFrom);
-    setTo(initialTo);
+    setPeriod(initialPeriodValue);
     setType(initialType);
     setUncategorized(initialUncategorized);
-  }, [initialSearch, initialFrom, initialTo, initialType, initialUncategorized]);
-
-  useEffect(() => {
     setAccountIds(initialAccountIds);
-  }, [initialAccountIds.join(',')]);
-
-  useEffect(() => {
     setCategoryIds(initialCategoryIds);
-  }, [initialCategoryIds.join(',')]);
-
-  useEffect(() => {
     setTagIds(initialTagIds);
-  }, [initialTagIds.join(',')]);
+  }
+  useEffect(() => { lastPushedSearch.current = initialSearch; }, [initialSearch]);
 
-  const handleFilter = () => {
-    const params = new URLSearchParams();
-    if (search) params.set('search', search);
-    if (from) params.set('from', from);
-    if (to) params.set('to', to);
-    if (type) params.set('type', type);
-    if (uncategorized) params.set('uncategorized', 'true');
-    if (accountIds.length) params.set('accountIds', accountIds.join(','));
-    if (categoryIds.length) params.set('categoryIds', categoryIds.join(','));
-    if (tagIds.length) params.set('tagIds', tagIds.join(','));
-    if (sortCol !== 'date') params.set('sortCol', sortCol);
-    if (sortDir !== 'desc') params.set('sortDir', sortDir);
-    router.push(`/transactions?${params.toString()}`);
-  };
+  // The latest filters, read through a ref so the debounced search push (scheduled
+  // in an earlier render) can't overwrite a filter changed while it was waiting.
+  const currentRef = useRef<FilterState>({ search, period, type, uncategorized, accountIds, categoryIds, tagIds });
+  currentRef.current = { search, period, type, uncategorized, accountIds, categoryIds, tagIds };
 
-  const handleClear = () => {
-    setSearch('');
-    setFrom('');
-    setTo('');
-    setType('');
-    setUncategorized(false);
-    setAccountIds([]);
-    setCategoryIds([]);
-    setTagIds([]);
+  /** Navigate with the current filters plus `overrides`; always returns to page 1. */
+  const apply = (overrides: Partial<FilterState> = {}, keepUpload = true) => {
+    const s = { ...currentRef.current, ...overrides };
+    lastPushedSearch.current = s.search;
     const params = new URLSearchParams();
+    if (s.search) params.set('search', s.search);
+    if (s.period.period !== TRANSACTIONS_DEFAULT_PERIOD) params.set('period', s.period.period);
+    if (s.period.period === 'custom') {
+      if (s.period.from) params.set('from', s.period.from);
+      if (s.period.to) params.set('to', s.period.to);
+    }
+    if (s.type) params.set('type', s.type);
+    if (s.uncategorized) params.set('uncategorized', 'true');
+    if (s.accountIds.length) params.set('accountIds', s.accountIds.join(','));
+    if (s.categoryIds.length) params.set('categoryIds', s.categoryIds.join(','));
+    if (s.tagIds.length) params.set('tagIds', s.tagIds.join(','));
+    if (keepUpload && uploadId) params.set('uploadId', String(uploadId));
     if (sortCol !== 'date') params.set('sortCol', sortCol);
     if (sortDir !== 'desc') params.set('sortDir', sortDir);
     const qs = params.toString();
     router.push(`/transactions${qs ? `?${qs}` : ''}`);
   };
 
-  return (
-    <div className="card mb-4">
-      <div className="flex gap-4 items-end flex-wrap">
-        <div className="form-group" style={{ flex: 2, minWidth: '180px' }}>
-          <label className="form-label">Search</label>
-          <input
-            type="text"
-            className="form-input"
-            placeholder="Search description & notes (use * as wildcard)"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') handleFilter(); }}
-            title="Search description and notes. Use * as wildcard (e.g., 'AMAZ*' matches 'AMAZON')"
-          />
-        </div>
-        <div className="form-group" style={{ minWidth: '120px' }}>
-          <label className="form-label">From</label>
-          <input
-            type="date"
-            className="form-input"
-            value={from}
-            onChange={e => setFrom(e.target.value)}
-          />
-        </div>
-        <div className="form-group" style={{ minWidth: '120px' }}>
-          <label className="form-label">To</label>
-          <input
-            type="date"
-            className="form-input"
-            value={to}
-            onChange={e => setTo(e.target.value)}
-          />
-        </div>
-        <div className="form-group">
-          <label className="form-label">Type</label>
-          <select
-            className="form-select"
-            value={type}
-            onChange={e => setType(e.target.value)}
-          >
-            <option value="">All</option>
-            <option value="credit">Credits</option>
-            <option value="debit">Debits</option>
-            <option value="transfer">Transfers</option>
-          </select>
-        </div>
-        <div className="form-group">
-          <label className="form-label" style={{ display: 'block', marginBottom: '0.5rem' }}>Uncategorized</label>
-          <label style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <input
-              type="checkbox"
-              checked={uncategorized}
-              onChange={e => setUncategorized(e.target.checked)}
-            />
-            Only
-          </label>
-        </div>
-        <div className="flex gap-2 mb-4">
-          <button type="button" className="btn btn-secondary" onClick={handleFilter}>Filter</button>
-          <button type="button" className="btn btn-secondary" onClick={handleClear}>Clear</button>
-        </div>
-      </div>
+  // Debounced search: wait for typing to pause, and skip when the URL already has this value.
+  useEffect(() => {
+    if (search === lastPushedSearch.current) return;
+    const t = setTimeout(() => {
+      lastPushedSearch.current = search;
+      apply({ search });
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
 
-      <div className="flex gap-2 mt-2" style={{ flexWrap: 'wrap' }}>
-        <MultiSelect
-          paramName="accountIds"
-          label="Accounts"
-          options={accounts.map(a => ({ id: a.id, name: a.name }))}
-          selected={accountIds}
-          value={accountIds}
-          onChange={setAccountIds}
-        />
-        <MultiSelect
-          paramName="categoryIds"
-          label="Categories"
-          options={categoryOptions}
-          selected={categoryIds}
-          value={categoryIds}
-          onChange={setCategoryIds}
-        />
-        <MultiSelect
-          paramName="tagIds"
-          label="Tags"
-          options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
-          selected={tagIds}
-          value={tagIds}
-          onChange={setTagIds}
-        />
-      </div>
-    </div>
+  const hasFilters = !!(
+    search || period.period !== TRANSACTIONS_DEFAULT_PERIOD || type || uncategorized ||
+    accountIds.length || categoryIds.length || tagIds.length || uploadId
+  );
+
+  const handleClear = () => {
+    const cleared: FilterState = {
+      search: '',
+      period: { period: TRANSACTIONS_DEFAULT_PERIOD, from: '', to: '' },
+      type: '',
+      uncategorized: false,
+      accountIds: [],
+      categoryIds: [],
+      tagIds: [],
+    };
+    setSearch('');
+    setPeriod(cleared.period);
+    setType('');
+    setUncategorized(false);
+    setAccountIds([]);
+    setCategoryIds([]);
+    setTagIds([]);
+    apply(cleared, false);
+  };
+
+  return (
+    <FilterBar
+      search={{
+        value: search,
+        onChange: setSearch,
+        placeholder: 'Search description & notes (* is a wildcard)',
+        label: 'Search transactions',
+      }}
+      hasFilters={hasFilters}
+      onClear={handleClear}
+    >
+      <PeriodPicker
+        value={period}
+        defaultPeriod={TRANSACTIONS_DEFAULT_PERIOD}
+        onChange={(next) => {
+          setPeriod(next);
+          // A custom period waits for at least one date before filtering.
+          if (next.period !== 'custom' || next.from || next.to) apply({ period: next });
+        }}
+      />
+      <select
+        className={`form-select${type ? ' is-active' : ''}`}
+        value={type}
+        aria-label="Type"
+        onChange={e => { setType(e.target.value); apply({ type: e.target.value }); }}
+      >
+        <option value="">All types</option>
+        <option value="credit">Money in</option>
+        <option value="debit">Money out</option>
+        <option value="transfer">Transfers</option>
+      </select>
+      <MultiSelect
+        label="Accounts"
+        options={accounts.map(a => ({ id: a.id, name: a.name, color: a.color, isAccount: true }))}
+        value={accountIds}
+        onChange={(ids) => { setAccountIds(ids); apply({ accountIds: ids }); }}
+      />
+      <MultiSelect
+        label="Categories"
+        options={categoryOptions}
+        value={categoryIds}
+        onChange={(ids) => { setCategoryIds(ids); apply({ categoryIds: ids }); }}
+      />
+      <MultiSelect
+        label="Tags"
+        options={tags.map(t => ({ id: t.id, name: `#${t.name}` }))}
+        value={tagIds}
+        onChange={(ids) => { setTagIds(ids); apply({ tagIds: ids }); }}
+      />
+      <button
+        type="button"
+        className={`filter-chip${uncategorized ? ' active' : ''}`}
+        aria-pressed={uncategorized}
+        onClick={() => { setUncategorized(!uncategorized); apply({ uncategorized: !uncategorized }); }}
+        title="Show only transactions that still need a category"
+      >
+        Uncategorized only
+      </button>
+    </FilterBar>
   );
 }

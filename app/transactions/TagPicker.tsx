@@ -1,5 +1,8 @@
 'use client';
 
+import Icon from '@/app/components/Icon';
+import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
 import { useState } from 'react';
 import { attachTag, detachTag, createTagDirect } from '@/lib/actions/tags';
 
@@ -24,9 +27,17 @@ export default function TagPicker({
 }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [tags, setTags] = useState<AttachedTag[]>(currentTags);
+  // Follow the server's tags when they change underneath us (a bulk action, Undo).
+  const incomingKey = currentTags.map(t => t.tagId).sort((a, b) => a - b).join(',');
+  const [syncedKey, setSyncedKey] = useState(incomingKey);
+  if (incomingKey !== syncedKey) {
+    setSyncedKey(incomingKey);
+    setTags(currentTags);
+  }
   const [knownTags, setKnownTags] = useState<Tag[]>(allTags);
   const [search, setSearch] = useState('');
   const [pending, setPending] = useState(false);
+  const run = useAction();
 
   // Inherited tags already applied directly would render twice.
   const inheritedOnly = inheritedTags.filter(
@@ -46,46 +57,45 @@ export default function TagPicker({
 
   const handleAttach = async (tag: Tag) => {
     setPending(true);
-    try {
-      await attachTag(transactionId, tag.id);
+    const result = await run(() => attachTag(transactionId, tag.id), { error: `Couldn't add #${tag.name}.` });
+    if (result.ok) {
       setTags(prev => [...prev, { tagId: tag.id, tag }]);
       setSearch('');
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
 
   const handleDetach = async (tagId: number) => {
     setPending(true);
-    try {
-      await detachTag(transactionId, tagId);
-      setTags(prev => prev.filter(ct => ct.tagId !== tagId));
-    } finally {
-      setPending(false);
-    }
+    const result = await run(() => detachTag(transactionId, tagId), { error: "Couldn't remove the tag." });
+    if (result.ok) setTags(prev => prev.filter(ct => ct.tagId !== tagId));
+    setPending(false);
   };
 
   const handleCreate = async () => {
     const name = search.trim();
     if (!name) return;
     setPending(true);
-    try {
+    const result = await run(async () => {
       const tag = await createTagDirect(name);
       await attachTag(transactionId, tag.id);
+      return tag;
+    }, { error: `Couldn't create #${name}.` });
+    if (result.ok) {
+      const tag = result.value;
       setKnownTags(prev => [...prev, tag]);
       setTags(prev => [...prev, { tagId: tag.id, tag }]);
       setSearch('');
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
 
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className={`tx-icon-btn${hasTags ? ' is-on' : ''}`}
         onClick={() => setDialogOpen(true)}
-        style={{ filter: hasTags ? 'none' : 'grayscale(1) opacity(0.4)' }}
+        aria-label={hasTags ? 'Edit tags' : 'Add tags'}
         title={
           hasTags
             ? `Tags: ${[
@@ -95,169 +105,94 @@ export default function TagPicker({
             : 'Add tags'
         }
       >
-        🏷️
+        <Icon name="tag" filled={hasTags} />
       </button>
 
-      {dialogOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) setDialogOpen(false); }}
-        >
-          <div
-            className="card"
-            style={{ width: '400px', maxWidth: '90vw', padding: '1.5rem' }}
-          >
-            <h3 style={{ marginTop: 0, marginBottom: '1rem' }}>Transaction Tags</h3>
-
-            {/* Applied tags */}
-            <div style={{ marginBottom: '1rem' }}>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Applied</p>
-              {tags.length === 0 ? (
-                <p style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>No tags applied.</p>
-              ) : (
-                <div className="flex gap-1 flex-wrap">
-                  {tags.map(ct => (
-                    <span
-                      key={ct.tagId}
-                      className="badge flex items-center gap-1"
-                      style={{ backgroundColor: 'var(--primary)', color: 'white', borderColor: 'var(--primary)' }}
-                    >
-                      #{ct.tag.name}
-                      <button
-                        onClick={() => handleDetach(ct.tagId)}
-                        disabled={pending}
-                        style={{ border: 'none', background: 'none', color: 'white', cursor: 'pointer', padding: '0 2px', fontSize: '10px' }}
-                      >
-                        ✕
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+      <Modal
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        title="Transaction tags"
+        width={420}
+        footer={
+          <button className="btn btn-secondary" onClick={() => setDialogOpen(false)}>
+            Close
+          </button>
+        }
+      >
+        <div className="dialog-section">
+          <p className="section-label">Applied</p>
+          {tags.length === 0 ? (
+            <p className="form-hint">No tags applied.</p>
+          ) : (
+            <div className="chip-row">
+              {tags.map(ct => (
+                <span key={ct.tagId} className="tag-badge">
+                  #{ct.tag.name}
+                  <button
+                    type="button"
+                    className="tag-badge-remove"
+                    onClick={() => handleDetach(ct.tagId)}
+                    disabled={pending}
+                    aria-label={`Remove #${ct.tag.name}`}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
             </div>
+          )}
+        </div>
 
-            {inheritedOnly.length > 0 && (
-              <div style={{ marginBottom: '1rem' }}>
-                <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                  Inherited from split parent
-                </p>
-                <div className="flex gap-1 flex-wrap">
-                  {inheritedOnly.map(it => (
-                    <span
-                      key={`inherited-${it.tagId}`}
-                      className="badge"
-                      title="Applied to the parent transaction — edit it there"
-                      style={{ borderStyle: 'dashed', color: 'var(--text-muted)' }}
-                    >
-                      #{it.tag.name}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Search + add/create */}
-            <div style={{ marginBottom: '1rem' }}>
-              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>Add tag</p>
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    if (availableTags.length === 1) handleAttach(availableTags[0]);
-                    else if (availableTags.length === 0 && search.trim() && !exactMatch) handleCreate();
-                  }
-                }}
-                placeholder="Search or create tag..."
-                disabled={pending}
-                style={{
-                  width: '100%',
-                  padding: '0.375rem 0.5rem',
-                  borderRadius: '4px',
-                  border: '1px solid var(--border)',
-                  fontSize: '0.875rem',
-                  background: 'var(--input-bg)',
-                  color: 'inherit',
-                  marginBottom: '0.5rem',
-                  boxSizing: 'border-box',
-                }}
-              />
-              {(availableTags.length > 0 || (search.trim() && !exactMatch)) && (
-                <div
-                  style={{
-                    border: '1px solid var(--border)',
-                    borderRadius: '4px',
-                    overflow: 'hidden',
-                    maxHeight: '180px',
-                    overflowY: 'auto',
-                  }}
+        {inheritedOnly.length > 0 && (
+          <div className="dialog-section">
+            <p className="section-label">Inherited from split parent</p>
+            <div className="chip-row">
+              {inheritedOnly.map(it => (
+                <span
+                  key={`inherited-${it.tagId}`}
+                  className="tag-badge is-inherited"
+                  title="Applied to the parent transaction — edit it there"
                 >
-                  {availableTags.map(tag => (
-                    <button
-                      key={tag.id}
-                      onClick={() => handleAttach(tag)}
-                      disabled={pending}
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        textAlign: 'left',
-                        padding: '0.375rem 0.625rem',
-                        border: 'none',
-                        borderBottom: '1px solid var(--border)',
-                        background: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.875rem',
-                        color: 'inherit',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--hover-bg, rgba(0,0,0,0.05))')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-                    >
-                      #{tag.name}
-                    </button>
-                  ))}
-                  {search.trim() && !exactMatch && (
-                    <button
-                      onClick={handleCreate}
-                      disabled={pending}
-                      style={{
-                        display: 'block',
-                        width: '100%',
-                        textAlign: 'left',
-                        padding: '0.375rem 0.625rem',
-                        border: 'none',
-                        background: 'none',
-                        cursor: 'pointer',
-                        fontSize: '0.875rem',
-                        color: 'var(--primary)',
-                        fontStyle: 'italic',
-                      }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--hover-bg, rgba(0,0,0,0.05))')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'none')}
-                    >
-                      + Create &ldquo;{search.trim()}&rdquo;
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn btn-secondary" onClick={() => setDialogOpen(false)}>
-                Close
-              </button>
+                  #{it.tag.name}
+                </span>
+              ))}
             </div>
           </div>
+        )}
+
+        <div className="dialog-section">
+          <label className="section-label" htmlFor={`tag-search-${transactionId}`}>Add tag</label>
+          <input
+            id={`tag-search-${transactionId}`}
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                if (availableTags.length === 1) handleAttach(availableTags[0]);
+                else if (availableTags.length === 0 && search.trim() && !exactMatch) handleCreate();
+              }
+            }}
+            placeholder="Search or create tag…"
+            disabled={pending}
+            className="form-input mb-2"
+          />
+          {(availableTags.length > 0 || (search.trim() && !exactMatch)) && (
+            <div className="option-list">
+              {availableTags.map(tag => (
+                <button key={tag.id} type="button" className="option-list-item" onClick={() => handleAttach(tag)} disabled={pending}>
+                  #{tag.name}
+                </button>
+              ))}
+              {search.trim() && !exactMatch && (
+                <button type="button" className="option-list-item is-create" onClick={handleCreate} disabled={pending}>
+                  + Create &ldquo;{search.trim()}&rdquo;
+                </button>
+              )}
+            </div>
+          )}
         </div>
-      )}
+      </Modal>
     </>
   );
 }

@@ -2,6 +2,7 @@ import { db } from '@/lib/db';
 import { activities } from '@/lib/db/schema';
 import { NextResponse } from 'next/server';
 import { CreateActivityBody } from '@/lib/schemas/activities';
+import { DEFAULT_ACTIVITY_STATUS } from '@/lib/utils/activityStatus';
 
 export async function GET() {
   try {
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     const [created] = await db.insert(activities).values({
       name,
       description: description ?? null,
-      status: status ?? 'TODO',
+      status: status ?? DEFAULT_ACTIVITY_STATUS,
       type: type ?? null,
       budget: budget != null ? String(budget) : null,
     }).returning();

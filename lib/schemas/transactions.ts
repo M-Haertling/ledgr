@@ -3,6 +3,7 @@ import { z } from './z';
 const AccountRefSchema = z.object({
   id: z.number().int(),
   name: z.string(),
+  color: z.string().nullable().openapi({ example: '#2563eb' }),
 });
 
 const CategoryRefSchema = z.object({

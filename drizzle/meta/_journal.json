@@ -113,6 +113,41 @@
       "when": 1776563369728,
       "tag": "0015_split_transactions",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1776649769728,
+      "tag": "0016_resync_activity_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1776736169728,
+      "tag": "0017_add_uploads",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1776822569728,
+      "tag": "0018_upload_file_dates",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1776908969728,
+      "tag": "0019_rename_todo_status",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1776995369728,
+      "tag": "0020_account_color",
+      "breakpoints": true
     }
   ]
 }

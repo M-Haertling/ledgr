@@ -1,7 +1,10 @@
 'use client';
 
+import Icon from '@/app/components/Icon';
+import Modal from '@/app/components/Modal';
 import { useState, useTransition } from 'react';
 import { updateTransactionNotes } from '@/lib/actions/transactions';
+import { useAction } from '@/app/components/useAction';
 
 export default function NotePicker({
   transactionId,
@@ -13,11 +16,12 @@ export default function NotePicker({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [notes, setNotes] = useState(currentNotes || '');
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const handleSave = () => {
     startTransition(async () => {
-      await updateTransactionNotes(transactionId, notes || null);
-      setDialogOpen(false);
+      const result = await run(() => updateTransactionNotes(transactionId, notes || null), { error: "Couldn't save the note." });
+      if (result.ok) setDialogOpen(false);
     });
   };
 
@@ -26,74 +30,41 @@ export default function NotePicker({
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className={`tx-icon-btn${hasNotes ? ' is-on' : ''}`}
         onClick={() => setDialogOpen(true)}
         disabled={isPending}
-        style={{ color: hasNotes ? 'var(--primary)' : 'var(--text-muted)' }}
-        title={hasNotes ? 'Edit note' : 'Add note'}
+        title={hasNotes ? `Note: ${currentNotes}` : 'Add note'}
+        aria-label={hasNotes ? 'Edit note' : 'Add note'}
       >
-        {hasNotes ? '📝' : '📄'}
+        <Icon name="note" filled={hasNotes} />
       </button>
 
-      {dialogOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) setDialogOpen(false); }}
-        >
-          <div
-            className="card"
-            style={{
-              width: '500px',
-              maxWidth: '90vw',
-              padding: '1.5rem',
-            }}
-          >
-            <h3 style={{ marginTop: 0, marginBottom: '1rem' }}>Transaction Note</h3>
-
-            <textarea
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Add notes for this transaction..."
-              style={{
-                width: '100%',
-                minHeight: '120px',
-                padding: '0.75rem',
-                borderRadius: '4px',
-                border: '1px solid var(--border)',
-                fontFamily: 'inherit',
-                fontSize: 'inherit',
-                marginBottom: '1rem',
-              }}
-              disabled={isPending}
-            />
-
-            <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-              <button
-                className="btn btn-secondary"
-                onClick={() => setDialogOpen(false)}
-                disabled={isPending}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn btn-primary"
-                onClick={handleSave}
-                disabled={isPending}
-              >
-                Save
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        title="Transaction note"
+        width={500}
+        busy={isPending}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={() => setDialogOpen(false)} disabled={isPending}>
+              Cancel
+            </button>
+            <button className="btn btn-primary" onClick={handleSave} disabled={isPending}>
+              Save
+            </button>
+          </>
+        }
+      >
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Add notes for this transaction…"
+          aria-label="Note"
+          className="form-input note-textarea"
+          disabled={isPending}
+        />
+      </Modal>
     </>
   );
 }

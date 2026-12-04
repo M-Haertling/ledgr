@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { errorMessage } from '@/lib/utils/errors';
+import { pluralize } from '@/lib/utils/text';
 
 /** An ad-hoc SQL result row — columns depend entirely on the query. */
 type SqlRow = Record<string, unknown>;
@@ -23,6 +24,7 @@ const QUICK_TABLES = [
   'categorization_rules',
   'rule_tags',
   'mappings',
+  'uploads',
   'activities',
   'activity_updates',
   'activity_update_transactions',
@@ -66,38 +68,29 @@ export default function SqlEditor() {
     <div>
       <div className="card mb-4">
         <div className="mb-3">
-          <label className="form-label" style={{ marginBottom: '0.5rem' }}>Quick Select</label>
-          <div className="flex gap-2" style={{ flexWrap: 'wrap' }}>
+          <p className="form-label mb-2">Quick select</p>
+          <div className="flex gap-2 flex-wrap">
             {QUICK_TABLES.map((table) => (
               <button
                 key={table}
                 onClick={() => setQuery(`SELECT * FROM ${table} LIMIT 50;`)}
-                className="btn"
-                style={{ fontSize: '0.8rem', padding: '0.25rem 0.625rem' }}
+                className="btn btn-secondary btn-sm"
               >
                 {table}
               </button>
             ))}
           </div>
         </div>
-        <div className="flex gap-2 mb-4 items-center">
-          <label className="form-label" style={{ marginBottom: 0 }}>SQL Query</label>
-          <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            (Ctrl+Enter to execute)
-          </span>
+        <div className="flex gap-2 mb-2 items-center">
+          <label className="form-label mb-0" htmlFor="sql-query">SQL query</label>
+          <span className="form-hint">(Ctrl+Enter to execute)</span>
         </div>
         <textarea
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={handleKeyDown}
-          className="form-input"
-          style={{
-            fontFamily: 'monospace',
-            fontSize: '0.875rem',
-            minHeight: '200px',
-            marginBottom: '1rem',
-            padding: '0.75rem',
-          }}
+          id="sql-query"
+          className="form-input code-input mb-4"
           placeholder="Enter SQL query..."
         />
         <button
@@ -105,7 +98,7 @@ export default function SqlEditor() {
           disabled={loading}
           className="btn btn-primary"
         >
-          {loading ? 'Executing…' : 'Execute Query'}
+          {loading ? 'Executing…' : 'Execute query'}
         </button>
       </div>
 
@@ -113,26 +106,18 @@ export default function SqlEditor() {
         <div className="card">
           {result.success ? (
             <>
-              <div className="flex gap-4 mb-4">
-                <div>
-                  <div className="list-item-subtitle">Rows Returned</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#10b981' }}>
-                    {result.rowCount}
-                  </div>
-                </div>
-              </div>
+              <p className="mb-4">
+                <strong>{pluralize(result.rowCount ?? 0, 'row')}</strong> returned
+              </p>
 
               {result.rows && result.rows.length > 0 && (
                 <>
-                  <h3 className="mb-2">Results</h3>
-                  <div style={{ overflowX: 'auto' }}>
-                    <table className="table" style={{ fontSize: '0.875rem' }}>
+                  <div className="table-container">
+                    <table className="table table-compact">
                       <thead>
                         <tr>
                           {Object.keys(result.rows[0]).map((key) => (
-                            <th key={key} style={{ padding: '0.5rem 0.75rem' }}>
-                              {key}
-                            </th>
+                            <th key={key}>{key}</th>
                           ))}
                         </tr>
                       </thead>
@@ -142,19 +127,11 @@ export default function SqlEditor() {
                             {Object.keys(row).map((key) => (
                               <td
                                 key={`${i}-${key}`}
-                                style={{
-                                  padding: '0.5rem 0.75rem',
-                                  maxWidth: '300px',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                  whiteSpace: 'nowrap',
-                                }}
+                                className="cell-ellipsis"
                                 title={String(row[key])}
                               >
                                 {row[key] === null ? (
-                                  <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                                    NULL
-                                  </span>
+                                  <em className="text-muted">NULL</em>
                                 ) : (
                                   String(row[key])
                                 )}
@@ -169,13 +146,9 @@ export default function SqlEditor() {
               )}
             </>
           ) : (
-            <div style={{ padding: '1rem', backgroundColor: 'rgba(239, 68, 68, 0.1)', borderRadius: '6px' }}>
-              <div style={{ color: '#ef4444', fontWeight: 600, marginBottom: '0.5rem' }}>
-                Error
-              </div>
-              <div style={{ color: '#ef4444', fontSize: '0.875rem', fontFamily: 'monospace' }}>
-                {result.error}
-              </div>
+            <div className="alert alert-error" role="alert">
+              <strong>Error</strong>
+              <code>{result.error}</code>
             </div>
           )}
         </div>

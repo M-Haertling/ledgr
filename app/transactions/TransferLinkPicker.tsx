@@ -1,7 +1,13 @@
 'use client';
 
+import Icon from '@/app/components/Icon';
 import { useState, useTransition } from 'react';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
+import TxAmount from '@/app/components/TxAmount';
+import Modal from '@/app/components/Modal';
+import DetailField from '@/app/components/DetailField';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 type PairedTransaction = {
   id: number;
@@ -9,7 +15,7 @@ type PairedTransaction = {
   description: string;
   amount: string;
   isCredit: boolean;
-  account: { name: string };
+  account: { name: string; color?: string | null };
 };
 
 /**
@@ -25,7 +31,7 @@ export default function TransferLinkPicker({
   description,
   amount,
   isCredit,
-  accountName,
+  account,
 }: {
   transactionId: number;
   transferPairId: number | null;
@@ -33,11 +39,12 @@ export default function TransferLinkPicker({
   description: string;
   amount: string;
   isCredit: boolean;
-  accountName: string;
+  account: { name: string; color: string | null };
 }) {
   const [pairDialogOpen, setPairDialogOpen] = useState(false);
   const [pairTransaction, setPairTransaction] = useState<PairedTransaction | null>(null);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   // Unlinked transfer: reserve the slot so note/tag stay aligned with other rows.
   if (!transferPairId) {
@@ -46,128 +53,65 @@ export default function TransferLinkPicker({
 
   const handleViewPair = () => {
     startTransition(async () => {
-      try {
+      const result = await run(async () => {
         const response = await fetch(`/api/transactions/${transferPairId}`);
-        if (response.ok) {
-          const data = await response.json();
-          setPairTransaction(data);
-          setPairDialogOpen(true);
-        }
-      } catch (error) {
-        console.error('Failed to fetch paired transaction:', error);
-      }
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return (await response.json()) as PairedTransaction;
+      }, { error: "Couldn't load the linked transaction." });
+      if (!result.ok) return;
+      setPairTransaction(result.value);
+      setPairDialogOpen(true);
     });
   };
 
   return (
     <>
       <button
-        className="tx-icon-btn"
+        className="tx-icon-btn is-on"
         onClick={handleViewPair}
         disabled={isPending}
-        style={{ color: 'var(--primary)', fontSize: '0.85rem' }}
         title={`View linked transfer (ID: ${transferPairId})`}
       >
-        🔗
+        <Icon name="link" />
       </button>
 
-      {pairDialogOpen && pairTransaction && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) setPairDialogOpen(false); }}
-        >
-          <div
-            className="card"
-            style={{
-              width: 'max-content',
-              minWidth: '500px',
-              maxWidth: '90vw',
-              maxHeight: '80vh',
-              overflow: 'auto',
-              padding: '1.5rem',
-            }}
-          >
-            <h3 style={{ marginTop: 0, marginBottom: '1.5rem' }}>Linked Transfer Pair</h3>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '1.5rem' }}>
-              {/* Current transaction */}
-              <div style={{ padding: '1rem', backgroundColor: 'var(--bg)', borderRadius: '6px' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-                  Current
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Date</div>
-                  <div style={{ fontWeight: 500 }}>{formatDate(date)}</div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Description</div>
-                  <div style={{ fontWeight: 500, wordBreak: 'break-word' }}>{description}</div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Amount</div>
-                  <div style={{ fontWeight: 600, color: isCredit ? '#10b981' : '#ef4444' }}>
-                    {isCredit ? '+' : '-'}${Math.abs(Number(amount)).toFixed(2)}
-                  </div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Account</div>
-                  <div style={{ fontWeight: 500 }}>{accountName}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ID</div>
-                  <div style={{ fontSize: '0.875rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>#{transactionId}</div>
-                </div>
-              </div>
-
-              {/* Paired transaction */}
-              <div style={{ padding: '1rem', backgroundColor: 'var(--bg)', borderRadius: '6px' }}>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-                  Paired
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Date</div>
-                  <div style={{ fontWeight: 500 }}>{formatDate(pairTransaction.date)}</div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Description</div>
-                  <div style={{ fontWeight: 500, wordBreak: 'break-word' }}>{pairTransaction.description}</div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Amount</div>
-                  <div style={{ fontWeight: 600, color: pairTransaction.isCredit ? '#10b981' : '#ef4444' }}>
-                    {pairTransaction.isCredit ? '+' : '-'}${Math.abs(Number(pairTransaction.amount)).toFixed(2)}
-                  </div>
-                </div>
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Account</div>
-                  <div style={{ fontWeight: 500 }}>{pairTransaction.account.name}</div>
-                </div>
-                <div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>ID</div>
-                  <div style={{ fontSize: '0.875rem', fontFamily: 'monospace', color: 'var(--text-muted)' }}>#{pairTransaction.id}</div>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-              <button
-                className="btn btn-secondary"
-                onClick={() => setPairDialogOpen(false)}
-              >
-                Close
-              </button>
-            </div>
+      <Modal
+        open={pairDialogOpen && !!pairTransaction}
+        onClose={() => setPairDialogOpen(false)}
+        title="Linked transfer pair"
+        width={640}
+        footer={
+          <button className="btn btn-secondary" onClick={() => setPairDialogOpen(false)}>
+            Close
+          </button>
+        }
+      >
+        {pairTransaction && (
+          <div className="detail-grid">
+            <TransferLegPanel
+              heading="Current"
+              leg={{ id: transactionId, date, description, amount, isCredit, account }}
+            />
+            <TransferLegPanel heading="Paired" leg={pairTransaction} />
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </>
+  );
+}
+
+/** One side of a transfer pair, as a labelled detail panel. */
+function TransferLegPanel({ heading, leg }: { heading: string; leg: PairedTransaction }) {
+  return (
+    <div className="detail-panel">
+      <div className="detail-panel-heading">{heading}</div>
+      <DetailField label="Date">{formatRowDate(leg.date)}</DetailField>
+      <DetailField label="Description">{leg.description}</DetailField>
+      <DetailField label="Amount">
+        <TxAmount amount={leg.amount} isCredit={leg.isCredit} type="transfer" /> {leg.isCredit ? 'in' : 'out'}
+      </DetailField>
+      <DetailField label="Account"><AccountName account={leg.account} /></DetailField>
+      <DetailField label="ID"><code className="text-muted">#{leg.id}</code></DetailField>
+    </div>
   );
 }

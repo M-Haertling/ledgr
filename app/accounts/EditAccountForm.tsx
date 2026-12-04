@@ -1,98 +1,117 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
-import { formatDate } from '@/lib/utils/date';
+import { useAction } from '@/app/components/useAction';
+import Icon from '@/app/components/Icon';
+import ColorPicker from '@/app/components/ColorPicker';
+import { AccountDot } from '@/app/components/AccountDot';
+import { PALETTE } from '@/lib/utils/palette';
+import { formatRowDate } from '@/lib/utils/date';
+import { formatMoney } from '@/lib/utils/amount';
+import { ACCOUNT_TYPES, accountTypeLabel } from '@/lib/utils/accountType';
 
-type Account = { id: number; name: string; type: string };
+type Account = { id: number; name: string; type: string; color: string | null };
 
-const ROW_COLUMNS = 'minmax(0, 1fr) auto 160px auto';
-
+/** One Accounts table row (`<tr>`): name/type, usage numbers, and the shared edit/delete actions. */
 export default function EditAccountForm({
   account,
   updateAction,
   deleteAction,
-  lastTransactionDate,
+  transactionCount,
+  net,
+  lastImport,
+  columnCount,
 }: {
   account: Account;
   updateAction: (formData: FormData) => Promise<void>;
   deleteAction: (formData: FormData) => Promise<void>;
-  lastTransactionDate: Date | null;
+  transactionCount: number;
+  /** Credits − debits over the account's imported transactions (not a bank balance). */
+  net: number;
+  lastImport: Date | null;
+  columnCount: number;
 }) {
   const [editing, setEditing] = useState(false);
-
-  const rowStyle: React.CSSProperties = {
-    display: 'grid',
-    gridTemplateColumns: ROW_COLUMNS,
-    alignItems: 'center',
-    gap: '1rem',
-  };
+  const run = useAction();
+  const typeLabel = accountTypeLabel(account.type);
+  const txHref = `/transactions?accountIds=${account.id}`;
+  // A legacy type with no canonical match (e.g. "Bank") stays selectable so saving doesn't silently change it.
+  const typeOptions: string[] = (ACCOUNT_TYPES as readonly string[]).includes(typeLabel)
+    ? [...ACCOUNT_TYPES]
+    : [...ACCOUNT_TYPES, typeLabel];
 
   if (editing) {
     return (
-      <div className="list-item" style={rowStyle}>
-        <form
-          action={async (formData) => {
-            await updateAction(formData);
-            setEditing(false);
-          }}
-          className="inline-edit-form"
-          style={{ gridColumn: '1 / -1' }}
-        >
-          <input
-            type="text"
-            name="name"
-            defaultValue={account.name}
-            className="form-input"
-            required
-            autoFocus
-          />
-          <select name="type" defaultValue={account.type} className="form-select">
-            <option value="Checking">Checking</option>
-            <option value="Savings">Savings</option>
-            <option value="Credit Card">Credit Card</option>
-            <option value="Investment">Investment</option>
-            <option value="Other">Other</option>
-          </select>
-          <button type="submit" className="btn btn-primary btn-sm">Save</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
-            Cancel
-          </button>
-        </form>
-      </div>
+      <tr>
+        <td colSpan={columnCount} className="setup-edit-cell">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const formData = new FormData(e.currentTarget);
+              const result = await run(() => updateAction(formData), { error: "Couldn't save the account. Nothing was changed." });
+              if (result.ok) setEditing(false);
+            }}
+            className="inline-edit-form"
+          >
+            <input type="text" name="name" defaultValue={account.name} className="form-input" aria-label="Account name" required autoFocus />
+            <select name="type" defaultValue={typeLabel} className="form-select" aria-label="Account type">
+              {typeOptions.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+            <ColorPicker name="color" value={account.color ?? PALETTE[0].color} />
+            <button type="submit" className="btn btn-primary btn-sm">Save</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </form>
+        </td>
+      </tr>
     );
   }
 
   return (
-    <div className="list-item" style={rowStyle}>
-      <div>
-        <div className="list-item-title">{account.name}</div>
-        <div className="list-item-subtitle">{account.type}</div>
-      </div>
-      <button className="btn btn-secondary btn-sm" onClick={() => setEditing(true)}>
-        Edit
-      </button>
-      <div style={{
-        fontSize: '0.8rem',
-        textAlign: 'center',
-        padding: '0.3rem 0.625rem',
-        borderRadius: '6px',
-        background: 'var(--bg-secondary)',
-        color: 'var(--text-muted)',
-        whiteSpace: 'nowrap',
-      }}>
-        {lastTransactionDate ? (
-          <>
-            <div style={{ fontWeight: 500, color: 'var(--text-primary)', marginBottom: '0.1rem' }}>
-              {formatDate(lastTransactionDate)}
-            </div>
-            <div>last transaction</div>
-          </>
-        ) : (
-          'No transactions'
-        )}
-      </div>
-      <ConfirmDeleteButton action={deleteAction} />
-    </div>
+    <tr>
+      <td>
+        <div className="setup-name">
+          <AccountDot color={account.color} />
+          <span className="text-ellipsis">{account.name}</span>
+          <span className="setup-sub">{typeLabel}</span>
+        </div>
+      </td>
+      <td className="num">
+        {transactionCount === 0
+          ? <span className="text-muted">—</span>
+          : <Link href={txHref} title={`View ${account.name} transactions`}>{transactionCount.toLocaleString()}</Link>}
+      </td>
+      <td className={`num ${transactionCount === 0 ? '' : net < 0 ? 'money-out' : 'money-in'}`}>
+        {transactionCount === 0
+          ? <span className="text-muted">—</span>
+          : <Link href={txHref} className="num-link">{formatMoney(net, { signed: true })}</Link>}
+      </td>
+      <td>{lastImport ? formatRowDate(lastImport) : <span className="text-muted">Never</span>}</td>
+      <td>
+        <div className="row-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setEditing(true)}
+            title="Edit"
+            aria-label={`Edit ${account.name}`}
+          >
+            <Icon name="edit" />
+          </button>
+          <ConfirmDeleteButton
+            action={deleteAction}
+            className="icon-btn icon-btn-danger"
+            label={<Icon name="trash" />}
+            confirmLabel="Delete?"
+            title="Delete account (click twice)"
+          />
+        </div>
+      </td>
+    </tr>
   );
 }

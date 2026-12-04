@@ -61,7 +61,8 @@ export async function GET(req: Request) {
         splitParent: { with: { transactionTags: { with: { tag: true } } } },
       },
       where: whereClause,
-      orderBy: [orderBy],
+      // Tie-break on id so rows sharing a date (or amount) keep their order across edits and pages.
+      orderBy: [orderBy, sortDir === 'asc' ? asc(transactions.id) : desc(transactions.id)],
       limit: pageSize,
       offset: safePage * pageSize,
     });

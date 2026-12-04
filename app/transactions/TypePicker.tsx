@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import {
   findTransferCandidates,
   linkTransferPair,
@@ -8,7 +8,11 @@ import {
   revertTransactionFromTransfer,
   type TransferCandidate,
 } from '@/lib/actions/transactions';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
+import TxAmount from '@/app/components/TxAmount';
+import Modal from '@/app/components/Modal';
+import { useAction } from '@/app/components/useAction';
+import AccountName from '@/app/components/AccountDot';
 
 export default function TypePicker({
   transactionId,
@@ -22,9 +26,18 @@ export default function TypePicker({
   date: Date;
 }) {
   const [type, setType] = useState(currentType);
+  // Follow the server's value when it changes underneath us (a bulk action, Undo).
+  const [syncedType, setSyncedType] = useState(currentType);
+  if (currentType !== syncedType) {
+    setSyncedType(currentType);
+    setType(currentType);
+  }
   const [dialogOpen, setDialogOpen] = useState(false);
+  // Reverting unlinks the pair, so it takes a second click to confirm.
+  const [armed, setArmed] = useState(false);
   const [candidates, setCandidates] = useState<TransferCandidate[]>([]);
   const [isPending, startTransition] = useTransition();
+  const run = useAction();
 
   const naturalType = isCredit ? 'credit' : 'debit';
 
@@ -33,10 +46,11 @@ export default function TypePicker({
     return Math.abs(Math.round((new Date(a).setHours(0,0,0,0) - new Date(b).setHours(0,0,0,0)) / msPerDay));
   };
 
+  /** Same-day candidates are the likeliest partner; within 3 days, plausible. */
   const rowHighlight = (candidateDate: Date) => {
     const diff = daysDiff(candidateDate, date);
-    if (diff === 0) return 'rgba(16, 185, 129, 0.12)';
-    if (diff <= 3) return 'rgba(251, 146, 60, 0.15)';
+    if (diff === 0) return 'match-exact';
+    if (diff <= 3) return 'match-near';
     return undefined;
   };
 
@@ -45,22 +59,24 @@ export default function TypePicker({
 
     if (newType === 'transfer') {
       startTransition(async () => {
-        const results = await findTransferCandidates(transactionId);
-        setCandidates(results);
+        const result = await run(() => findTransferCandidates(transactionId), { error: "Couldn't look for the other side of this transfer." });
+        if (!result.ok) return;
+        setCandidates(result.value);
         setDialogOpen(true);
       });
     } else if (type === 'transfer') {
       // Reverting from transfer
       startTransition(async () => {
-        await revertTransactionFromTransfer(transactionId);
-        setType(naturalType);
+        const result = await run(() => revertTransactionFromTransfer(transactionId), { error: "Couldn't make it a regular transaction." });
+        if (result.ok) setType(naturalType);
       });
     }
   };
 
   const handleLinkCandidate = (candidateId: number) => {
     startTransition(async () => {
-      await linkTransferPair(transactionId, candidateId);
+      const result = await run(() => linkTransferPair(transactionId, candidateId), { success: 'Linked the transfer pair', error: "Couldn't link the pair. Nothing was changed." });
+      if (!result.ok) return;
       setType('transfer');
       setDialogOpen(false);
     });
@@ -68,7 +84,8 @@ export default function TypePicker({
 
   const handleConvertWithoutLink = () => {
     startTransition(async () => {
-      await setTransactionAsTransfer(transactionId);
+      const result = await run(() => setTransactionAsTransfer(transactionId), { error: "Couldn't mark it as a transfer." });
+      if (!result.ok) return;
       setType('transfer');
       setDialogOpen(false);
     });
@@ -78,106 +95,99 @@ export default function TypePicker({
     setDialogOpen(false);
   };
 
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [armed]);
+
+  const isTransfer = type === 'transfer';
+
+  const handleClick = () => {
+    if (!isTransfer) { handleChange('transfer'); return; }
+    if (!armed) { setArmed(true); return; }
+    setArmed(false);
+    handleChange(naturalType);
+  };
+
   return (
     <>
-      <select
-        className="form-select"
-        style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem', minWidth: '90px' }}
-        value={type}
+      {/* A two-state toggle: the label shows the current type, and hover/focus swaps it
+          for the action. Both labels share one grid cell so the width never changes. */}
+      <button
+        type="button"
+        className={`inline-edit type-toggle${isTransfer ? ' chip-transfer' : ' inline-edit-quiet'}${armed ? ' is-armed' : ''}`}
+        onClick={handleClick}
+        onBlur={() => setArmed(false)}
         disabled={isPending}
-        onChange={(e) => handleChange(e.target.value)}
+        title={isTransfer ? 'Convert back to a regular transaction (unlinks its pair)' : 'Mark as transfer'}
       >
-        <option value={naturalType}>{isCredit ? 'Credit' : 'Debit'}</option>
-        <option value="transfer">Transfer</option>
-      </select>
+        <span className="type-toggle-current">{isTransfer ? 'Transfer' : 'Regular'}</span>
+        <span className="type-toggle-action" aria-hidden="true">
+          {armed ? 'Confirm?' : isTransfer ? 'Make regular' : 'Make transfer'}
+        </span>
+      </button>
 
-      {dialogOpen && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            zIndex: 1000,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-          onClick={(e) => { if (e.target === e.currentTarget) handleCancel(); }}
-        >
-          <div
-            className="card"
-            style={{
-              width: 'max-content',
-              minWidth: '420px',
-              maxWidth: '90vw',
-              maxHeight: '80vh',
-              overflow: 'auto',
-              padding: '1.5rem',
-            }}
-          >
-            <h3 style={{ marginTop: 0, marginBottom: '0.25rem' }}>Link Transfer</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: 0, marginBottom: '1rem' }}>
-              Select a matching transaction to link as the other side of this transfer, or convert without linking.
-            </p>
+      <Modal
+        open={dialogOpen}
+        onClose={handleCancel}
+        title="Link transfer"
+        width={680}
+        busy={isPending}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={handleCancel} disabled={isPending}>
+              Cancel
+            </button>
+            <button className="btn btn-secondary" onClick={handleConvertWithoutLink} disabled={isPending}>
+              Convert without linking
+            </button>
+          </>
+        }
+      >
+        <p className="form-hint mb-4">
+          Select a matching transaction to link as the other side of this transfer, or convert without linking.
+        </p>
 
-            {candidates.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontStyle: 'italic', marginBottom: '1rem' }}>
-                No matching transactions found with the same amount and opposite direction.
-              </p>
-            ) : (
-              <div style={{ marginBottom: '1rem' }}>
-                <table className="table" style={{ fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Description</th>
-                      <th>Account</th>
-                      <th style={{ textAlign: 'right' }}>Amount</th>
-                      <th></th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {candidates.map((c) => (
-                      <tr key={c.id} style={{ backgroundColor: rowHighlight(c.date) }}>
-                        <td style={{ whiteSpace: 'nowrap' }}>{formatDate(c.date)}</td>
-                        <td style={{ maxWidth: '260px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {c.description}
-                        </td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
-                          <span className="badge">{c.account.name}</span>
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          <span style={{ color: c.isCredit ? '#10b981' : '#ef4444' }}>
-                            {c.isCredit ? '+' : '-'}${Math.abs(Number(c.amount)).toFixed(2)}
-                          </span>
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <button
-                            className="btn btn-primary btn-sm"
-                            disabled={isPending}
-                            onClick={() => handleLinkCandidate(c.id)}
-                          >
-                            Link
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            <div className="flex gap-2" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn btn-secondary" onClick={handleCancel} disabled={isPending}>
-                Cancel
-              </button>
-              <button className="btn btn-secondary" onClick={handleConvertWithoutLink} disabled={isPending}>
-                Convert without linking
-              </button>
-            </div>
+        {candidates.length === 0 ? (
+          <p className="pick-empty">No matching transactions found with the same amount and opposite direction.</p>
+        ) : (
+          <div className="table-container">
+            <table className="table table-compact">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Account</th>
+                  <th className="num">Amount</th>
+                  <th><span className="sr-only">Link</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {candidates.map((c) => (
+                  <tr key={c.id} className={rowHighlight(c.date)}>
+                    <td className="nowrap">{formatRowDate(c.date)}</td>
+                    <td className="cell-ellipsis">{c.description}</td>
+                    <td className="nowrap"><AccountName account={c.account} /></td>
+                    <td className="num font-semibold">
+                      <TxAmount amount={c.amount} isCredit={c.isCredit} />
+                    </td>
+                    <td className="num">
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={isPending}
+                        onClick={() => handleLinkCandidate(c.id)}
+                      >
+                        Link
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </>
   );
 }

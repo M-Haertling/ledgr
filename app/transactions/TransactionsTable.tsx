@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import Icon from '@/app/components/Icon';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import CategoryPicker from './CategoryPicker';
 import TagPicker from './TagPicker';
@@ -9,8 +10,15 @@ import NotePicker from './NotePicker';
 import SplitPicker from './SplitPicker';
 import TransferLinkPicker from './TransferLinkPicker';
 import ActivityPickerDialog from './ActivityPickerDialog';
+import SelectionBar from './SelectionBar';
+import { MakeRuleProvider, type RuleDialogData } from './MakeRuleContext';
 import { getTransactionSplits, type SplitItem } from '@/lib/actions/transactions';
-import { formatDate } from '@/lib/utils/date';
+import { formatRowDate } from '@/lib/utils/date';
+import { formatMoney } from '@/lib/utils/amount';
+import TxAmount from '@/app/components/TxAmount';
+import CategoryDot from '@/app/components/CategoryDot';
+import { useToast } from '@/app/components/Toast';
+import AccountName from '@/app/components/AccountDot';
 
 function normalizeDesc(desc: string): string {
   return desc
@@ -81,7 +89,7 @@ type Transaction = {
   notes: string | null;
   isSplit: boolean;
   parentTransactionId: number | null;
-  account: { id: number; name: string };
+  account: { id: number; name: string; color: string | null };
   category: { id: number; name: string; color: string | null } | null;
   transactionTags: { tagId: number; tag: { id: number; name: string } }[];
   splitChildren?: { id: number }[];
@@ -104,6 +112,7 @@ export default function TransactionsTable({
   totalPages,
   sortCol,
   sortDir,
+  ruleData,
 }: {
   transactions: Transaction[];
   categories: Category[];
@@ -114,9 +123,25 @@ export default function TransactionsTable({
   totalPages: number;
   sortCol: string;
   sortDir: string;
+  /** Options for the rule dialog (Make a rule) and the bulk category/tag pickers. */
+  ruleData: RuleDialogData;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const toast = useToast();
+
+  // Entry Date is rarely useful, so it's hidden unless asked for (remembered per browser).
+  const [showEntryDate, setShowEntryDate] = useState(false);
+  useEffect(() => {
+    // Read after mount (localStorage isn't available during SSR, so a lazy initializer would mismatch hydration).
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setShowEntryDate(localStorage.getItem('tx.showEntryDate') === '1'); } catch { /* storage unavailable */ }
+  }, []);
+  const toggleEntryDate = (on: boolean) => {
+    setShowEntryDate(on);
+    try { localStorage.setItem('tx.showEntryDate', on ? '1' : '0'); } catch { /* storage unavailable */ }
+  };
+  const colCount = showEntryDate ? 9 : 8;
 
   const { freqMap, tokenIndex } = useMemo(() => buildMaps(categorizedHistory), [categorizedHistory]);
 
@@ -136,9 +161,12 @@ export default function TransactionsTable({
       } else {
         next.add(txId);
         if (!splitsCache[txId]) {
-          getTransactionSplits(txId).then((items) =>
-            setSplitsCache((c) => ({ ...c, [txId]: items }))
-          );
+          getTransactionSplits(txId)
+            .then((items) => setSplitsCache((c) => ({ ...c, [txId]: items })))
+            .catch(() => {
+              toast("Couldn't load the line items.", 'error');
+              setExpanded((s) => { const n = new Set(s); n.delete(txId); return n; });
+            });
         }
       }
       return next;
@@ -187,51 +215,32 @@ export default function TransactionsTable({
     router.push(`/transactions?${params.toString()}`);
   };
 
+  const sortHeader = (col: string, label: string, className?: string) => (
+    <th className={['sortable', className].filter(Boolean).join(' ')} aria-sort={sortCol === col ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}>
+      <button type="button" className="th-sort-btn" onClick={() => setSort(col)}>
+        {label} {sortIndicator(col)}
+      </button>
+    </th>
+  );
+
   const sortIndicator = (col: string) => {
-    if (sortCol !== col) return <span className="sort-indicator" style={{ opacity: 0.3 }}>↕</span>;
+    if (sortCol !== col) return <span className="sort-indicator is-idle">↕</span>;
     return <span className="sort-indicator">{sortDir === 'asc' ? '↑' : '↓'}</span>;
   };
 
   if (transactions.length === 0) {
-    return <p className="text-muted" style={{ padding: '1rem' }}>No transactions found matching your criteria.</p>;
+    return <div className="card empty-state"><p>No transactions match these filters.</p></div>;
   }
 
   return (
-    <>
+    <MakeRuleProvider data={ruleData}>
       {selected.size > 0 && (
-        <div
-          className="flex gap-2"
-          style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 5,
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            padding: '0.625rem 0.875rem',
-            marginBottom: '0.75rem',
-            background: 'var(--bg-elevated, var(--bg))',
-            border: '1px solid var(--border)',
-            borderRadius: '0.5rem',
-          }}
-        >
-          <span style={{ fontWeight: 600 }}>
-            {selected.size} selected <span className="text-muted" style={{ fontWeight: 400, fontSize: '0.8rem' }}>(this page)</span>
-          </span>
-          <span style={{ flex: 1 }} />
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => setShowActivityDialog(true)}
-          >
-            Add to activity…
-          </button>
-          <button
-            className="btn btn-sm"
-            style={{ border: '1px solid var(--border)' }}
-            onClick={() => setSelected(new Set())}
-          >
-            Clear
-          </button>
-        </div>
+        <SelectionBar
+          rows={transactions.filter((tx) => selected.has(tx.id))}
+          ruleData={ruleData}
+          onAddToActivity={() => setShowActivityDialog(true)}
+          onClear={() => setSelected(new Set())}
+        />
       )}
 
       {showActivityDialog && (
@@ -245,11 +254,17 @@ export default function TransactionsTable({
           }}
         />
       )}
+      <div className="table-options">
+        <label>
+          <input type="checkbox" checked={showEntryDate} onChange={(e) => toggleEntryDate(e.target.checked)} />
+          Show entry date
+        </label>
+      </div>
       <div className="table-container">
-        <table className="table table-transactions">
+        <table className="table table-transactions table-stack">
           <thead>
             <tr>
-              <th style={{ width: '1%', textAlign: 'center' }}>
+              <th className="c-select">
                 <input
                   type="checkbox"
                   checked={allOnPageSelected}
@@ -257,22 +272,14 @@ export default function TransactionsTable({
                   title="Select all on this page"
                 />
               </th>
-              <th className="sortable" onClick={() => setSort('date')}>
-                Date {sortIndicator('date')}
-              </th>
-              <th className="sortable" onClick={() => setSort('entryDate')}>
-                Entry Date {sortIndicator('entryDate')}
-              </th>
-              <th className="sortable" onClick={() => setSort('description')}>
-                Description {sortIndicator('description')}
-              </th>
+              {sortHeader('date', 'Date')}
+              {showEntryDate && sortHeader('entryDate', 'Entry date')}
+              {sortHeader('description', 'Description')}
               <th>Account</th>
               <th>Category</th>
               <th>Type</th>
-              <th className="sortable" onClick={() => setSort('amount')} style={{ textAlign: 'right' }}>
-                Amount {sortIndicator('amount')}
-              </th>
-              <th style={{ textAlign: 'center' }}>Actions</th>
+              {sortHeader('amount', 'Amount', 'num')}
+              <th className="c-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -284,55 +291,54 @@ export default function TransactionsTable({
               const isLineItem = tx.parentTransactionId !== null;
               return (
               <Fragment key={tx.id}>
-              <tr style={selected.has(tx.id) ? { background: 'var(--bg-hover, rgba(59,130,246,0.08))' } : undefined}>
-                <td style={{ textAlign: 'center' }}>
+              <tr className={selected.has(tx.id) ? 'is-selected' : undefined}>
+                <td className="c-select">
                   <input
                     type="checkbox"
                     checked={selected.has(tx.id)}
                     onChange={() => toggleOne(tx.id)}
                   />
                 </td>
-                <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                  {formatDate(tx.date)}
+                <td className="c-date">
+                  {formatRowDate(tx.date)}
                 </td>
-                <td style={{ whiteSpace: 'nowrap', color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-                  {formatDate(tx.createdAt)}
-                </td>
-                <td style={{ maxWidth: '220px', overflow: 'hidden' }} title={tx.description}>
-                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {showEntryDate && (
+                  <td className="c-entry">
+                    {formatRowDate(tx.createdAt)}
+                  </td>
+                )}
+                <td className="tx-desc c-desc" title={tx.description}>
+                  <div className="c-desc-text">
                     {tx.isSplit && (
                       <button
+                        type="button"
+                        className="expand-btn"
                         onClick={() => toggleExpand(tx.id)}
                         title={isExpanded ? 'Hide line items' : 'Show line items'}
-                        style={{ border: 'none', background: 'none', cursor: 'pointer', padding: '0 0.35rem 0 0', color: 'var(--text-muted)' }}
+                        aria-expanded={isExpanded}
                       >
                         {isExpanded ? '▾' : '▸'}
                       </button>
                     )}
-                    {isLineItem && <span style={{ color: 'var(--text-muted)', paddingRight: '0.25rem' }}>↳</span>}
+                    {isLineItem && <span className="tx-subrow-marker">↳</span>}
                     {tx.description}
                   </div>
                   {isLineItem && tx.splitParent && (
                     <div
-                      style={{ fontSize: '0.7rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                      title={`Line item of ${tx.splitParent.description} ($${Math.abs(Number(tx.splitParent.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`}
+                      className="tx-desc-sub"
+                      title={`Line item of ${tx.splitParent.description} (${formatMoney(tx.splitParent.amount)})`}
                     >
                       part of {tx.splitParent.description}
                     </div>
                   )}
                 </td>
-                <td>
-                  <span
-                    className="badge"
-                    title={tx.account.name}
-                    style={{ display: 'inline-block', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'middle' }}
-                  >
-                    {tx.account.name}
-                  </span>
+                <td className="c-account">
+                  <AccountName account={tx.account} />
                 </td>
-                <td>
+                <td className="c-category">
                   <CategoryPicker
                     transactionId={tx.id}
+                    description={tx.description}
                     currentCategoryId={tx.categoryId}
                     categories={categories}
                     suggestedCategoryIds={getSuggestions(tx.description, freqMap, tokenIndex)}
@@ -340,7 +346,7 @@ export default function TransactionsTable({
                     isSplit={tx.isSplit}
                   />
                 </td>
-                <td>
+                <td className="c-type">
                   <TypePicker
                     transactionId={tx.id}
                     currentType={tx.type}
@@ -348,13 +354,11 @@ export default function TransactionsTable({
                     date={tx.date}
                   />
                 </td>
-                <td style={{ textAlign: 'right', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                  <span style={{ color: tx.isCredit ? '#10b981' : 'inherit' }}>
-                    {tx.isCredit ? '+' : '-'}${Math.abs(Number(tx.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
+                <td className="c-amount">
+                  <TxAmount amount={tx.amount} isCredit={tx.isCredit} type={tx.type} />
                 </td>
-                <td>
-                  <div className="flex" style={{ gap: '0.25rem', alignItems: 'center', justifyContent: 'center' }}>
+                <td className="c-actions">
+                  <div className="tx-actions">
                     <NotePicker
                       transactionId={tx.id}
                       currentNotes={tx.notes}
@@ -379,7 +383,7 @@ export default function TransactionsTable({
                         description={tx.description}
                         amount={tx.amount}
                         isCredit={tx.isCredit}
-                        accountName={tx.account.name}
+                        account={tx.account}
                       />
                     ) : (
                       <SplitPicker
@@ -398,28 +402,35 @@ export default function TransactionsTable({
               {tx.isSplit && isExpanded && (
                 splitsCache[tx.id]
                   ? splitsCache[tx.id].map((item) => (
-                      <tr key={`split-${item.id}`} style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
+                      <tr key={`split-${item.id}`} className="tx-subrow">
                         <td />
-                        <td colSpan={2} />
-                        <td style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }} title={item.description}>
-                          ↳ {item.description}
+                        <td colSpan={showEntryDate ? 2 : 1} />
+                        <td className="c-desc" title={item.description}>
+                          <span className="tx-subrow-marker">↳</span>{item.description}
                         </td>
                         <td />
-                        <td style={{ color: 'var(--text-muted)' }}>
-                          {item.category?.name ?? 'Uncategorized'}
+                        <td className="c-category">
+                          {item.category ? (
+                            <span className="category-label">
+                              <CategoryDot color={item.category.color} />
+                              {item.category.name}
+                            </span>
+                          ) : (
+                            <span className="chip-accent">Uncategorized</span>
+                          )}
                         </td>
                         <td />
-                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                          {tx.isCredit ? '+' : '-'}${Math.abs(Number(item.amount)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        <td className="c-amount">
+                          <TxAmount amount={item.amount} isCredit={tx.isCredit} />
                         </td>
-                        <td style={{ textAlign: 'center', color: 'var(--text-muted)' }} title={item.notes ?? ''}>
-                          {item.notes ? '📝' : ''}
+                        <td className="c-actions" title={item.notes ?? ''}>
+                          {item.notes ? <Icon name="note" size={13} /> : ''}
                         </td>
                       </tr>
                     ))
                   : (
-                    <tr style={{ background: 'var(--bg-elevated, rgba(0,0,0,0.02))', fontSize: '0.85rem' }}>
-                      <td colSpan={9} style={{ color: 'var(--text-muted)', paddingLeft: '1.5rem' }}>Loading line items…</td>
+                    <tr className="tx-subrow">
+                      <td className="c-desc" colSpan={colCount}>Loading line items…</td>
                     </tr>
                   )
               )}
@@ -439,7 +450,7 @@ export default function TransactionsTable({
           >
             ← Previous
           </button>
-          <span style={{ color: 'var(--text-muted)' }}>
+          <span className="text-muted">
             Page {currentPage + 1} of {totalPages}
           </span>
           <button
@@ -451,6 +462,6 @@ export default function TransactionsTable({
           </button>
         </div>
       )}
-    </>
+    </MakeRuleProvider>
   );
 }

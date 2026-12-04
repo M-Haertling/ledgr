@@ -1,35 +1,25 @@
 import { db } from '@/lib/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   accounts, categories, categoryTags, tags, transactions, transactionTags, categorizationRules, ruleTags,
-  mappings, activities, activityUpdates, activityUpdateTransactions, activityTransactions,
+  mappings, activities, uploads, activityUpdates, activityUpdateTransactions, activityTransactions,
 } from '@/lib/db/schema';
 import { NextResponse } from 'next/server';
+import { parseCsvRecords } from '@/lib/utils/csv';
+import { DEFAULT_ACTIVITY_STATUS, normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
-function parseCsv(text: string): Record<string, string>[] {
-  const lines = text.trim().split('\n');
-  if (lines.length < 2) return [];
-  const headers = lines[0].split(',').map(h => h.trim().replace(/^"|"$/g, ''));
-
-  return lines.slice(1).map(line => {
-    const values: string[] = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
-        else { inQuotes = !inQuotes; }
-      } else if (ch === ',' && !inQuotes) {
-        values.push(cur); cur = '';
-      } else {
-        cur += ch;
-      }
-    }
-    values.push(cur);
-    return Object.fromEntries(headers.map((h, i) => [h, values[i] ?? '']));
-  });
-}
+/** Restore key → table with a serial `id` whose sequence must be advanced after restore. */
+const SERIAL_TABLES: Record<string, string> = {
+  accounts: 'accounts',
+  uploads: 'uploads',
+  categories: 'categories',
+  tags: 'tags',
+  transactions: 'transactions',
+  rules: 'categorization_rules',
+  mappings: 'mappings',
+  activities: 'activities',
+  activity_updates: 'activity_updates',
+};
 
 export async function POST(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -40,7 +30,7 @@ export async function POST(req: Request) {
   if (!file) return NextResponse.json({ error: 'No file provided' }, { status: 400 });
 
   const text = await file.text();
-  const rows = parseCsv(text);
+  const rows = parseCsvRecords(text);
   let inserted = 0;
   let skipped = 0;
 
@@ -51,9 +41,30 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           name: r.name,
           type: r.type,
+          color: r.color || null,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing();
         inserted++;
+      }
+      break;
+
+    case 'uploads':
+      for (const r of rows) {
+        const result = await db.insert(uploads).values({
+          id: parseInt(r.id),
+          accountId: parseInt(r.account_id),
+          fileName: r.file_name || null,
+          templateName: r.template_name || null,
+          rowCount: parseInt(r.row_count) || 0,
+          importedCount: parseInt(r.imported_count) || 0,
+          skippedCount: parseInt(r.skipped_count) || 0,
+          failedCount: parseInt(r.failed_count) || 0,
+          fileMinDate: r.file_min_date ? new Date(r.file_min_date) : null,
+          fileMaxDate: r.file_max_date ? new Date(r.file_max_date) : null,
+          isLegacy: r.is_legacy === 'true',
+          createdAt: r.created_at ? new Date(r.created_at) : new Date(),
+        }).onConflictDoNothing().returning({ id: uploads.id });
+        if (result.length > 0) inserted++; else skipped++;
       }
       break;
 
@@ -95,8 +106,15 @@ export async function POST(req: Request) {
     case 'transactions': {
       // Insert all transactions without transfer_pair_id first to avoid self-referential FK
       // violations when the paired transaction hasn't been inserted yet.
+      // Split line items are inserted after every top-level row, with parent_transaction_id
+      // set directly: they share their parent's date/description/account, so inserting them
+      // as top-level rows first would collide on the partial dedup index.
       const pairUpdates: { id: number; transferPairId: number }[] = [];
-      for (const r of rows) {
+      const ordered = [
+        ...rows.filter(r => !r.parent_transaction_id),
+        ...rows.filter(r => r.parent_transaction_id),
+      ];
+      for (const r of ordered) {
         const result = await db.insert(transactions).values({
           id: parseInt(r.id),
           accountId: parseInt(r.account_id),
@@ -108,6 +126,9 @@ export async function POST(req: Request) {
           transferPairId: null,
           categoryId: r.category_id ? parseInt(r.category_id) : null,
           notes: r.notes || null,
+          isSplit: r.is_split === 'true',
+          parentTransactionId: r.parent_transaction_id ? parseInt(r.parent_transaction_id) : null,
+          uploadId: r.upload_id ? parseInt(r.upload_id) : null,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing().returning({ id: transactions.id });
         if (result.length > 0) {
@@ -192,7 +213,7 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           name: r.name,
           description: r.description || null,
-          status: r.status || 'TODO',
+          status: r.status ? normalizeActivityStatus(r.status) : DEFAULT_ACTIVITY_STATUS,
           type: r.type || null,
           budget: r.budget || null,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
@@ -207,7 +228,7 @@ export async function POST(req: Request) {
           id: parseInt(r.id),
           activityId: parseInt(r.activity_id),
           content: r.content,
-          newStatus: r.new_status || null,
+          newStatus: r.new_status ? normalizeActivityStatus(r.new_status) : null,
           date: new Date(r.date),
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing();
@@ -237,6 +258,18 @@ export async function POST(req: Request) {
 
     default:
       return NextResponse.json({ error: 'Unknown table' }, { status: 400 });
+  }
+
+  // Rows are restored with their original ids, which bypasses the serial
+  // sequence. Advance it past the highest id so the next app insert doesn't
+  // collide with a restored row.
+  const serialTable = table ? SERIAL_TABLES[table] : undefined;
+  if (serialTable) {
+    await db.execute(sql.raw(
+      `SELECT setval(pg_get_serial_sequence('"${serialTable}"', 'id'), ` +
+      `COALESCE((SELECT MAX(id) FROM "${serialTable}"), 1), ` +
+      `(SELECT MAX(id) FROM "${serialTable}") IS NOT NULL)`
+    ));
   }
 
   return NextResponse.json({ inserted, skipped });

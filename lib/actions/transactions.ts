@@ -2,13 +2,24 @@
 
 import { db } from '@/lib/db';
 import { transactions, transactionTags } from '@/lib/db/schema';
-import { eq, inArray, sql, and, isNull, or, asc } from 'drizzle-orm';
+import { eq, inArray, and, isNull, or, asc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import {
   deduplicateTransactions as deduplicateHelper,
   updateTransactionCategory as updateCategoryHelper,
 } from '@/lib/api/transactions';
 import { parseDateOnly } from '@/lib/utils/date';
+import {
+  setCategoryForTransactions as bulkSetCategoryHelper,
+  restoreCategories as restoreCategoriesHelper,
+  addTagToTransactions,
+  removeTagFromTransactions,
+  markAsTransfers,
+  unmarkTransfers,
+  type BulkCategoryResult,
+  type PreviousCategory,
+} from '@/lib/api/bulkTransactions';
+import { findTransferPairs as findTransferPairsHelper, linkTransferPairs as linkTransferPairsHelper } from '@/lib/api/transferMatching';
 
 export async function updateTransactionCategory(transactionId: number, categoryId: number | null) {
   await updateCategoryHelper(transactionId, categoryId);
@@ -50,7 +61,7 @@ export type TransferCandidate = {
   description: string;
   amount: string;
   isCredit: boolean;
-  account: { id: number; name: string };
+  account: { id: number; name: string; color: string | null };
 };
 
 export async function findTransferCandidates(transactionId: number): Promise<TransferCandidate[]> {
@@ -72,15 +83,18 @@ export async function findTransferCandidates(transactionId: number): Promise<Tra
     ),
   });
 
+  // The other leg of a transfer lives in a different account; closest date first.
+  const distance = (d: Date) => Math.abs(d.getTime() - tx.date.getTime());
   return candidates
-    .filter(c => c.id !== transactionId)
+    .filter(c => c.id !== transactionId && c.accountId !== tx.accountId)
+    .sort((a, b) => distance(a.date) - distance(b.date))
     .map(c => ({
       id: c.id,
       date: c.date,
       description: c.description,
       amount: c.amount,
       isCredit: c.isCredit,
-      account: { id: c.account.id, name: c.account.name },
+      account: { id: c.account.id, name: c.account.name, color: c.account.color },
     }));
 }
 
@@ -222,65 +236,58 @@ async function deleteSplitChildren(parentId: number): Promise<void> {
   await db.delete(transactions).where(inArray(transactions.id, ids));
 }
 
-export async function getUploadDates(accountId: number): Promise<string[]> {
-  const rows = await db
-    .selectDistinct({ uploadDate: sql<string>`(${transactions.createdAt})::date` })
-    .from(transactions)
-    .where(eq(transactions.accountId, accountId))
-    .orderBy(sql`1 DESC`);
-  return rows.map(r => r.uploadDate);
+/** Likely transfer pairs (e.g. card payments) whose legs aren't linked yet; see `lib/api/transferMatching.ts`. */
+export async function findTransferPairs() {
+  return findTransferPairsHelper();
 }
 
-export async function countTransactionsForUpload(
-  accountId: number,
-  uploadDate: string
-): Promise<number> {
-  const [{ total }] = await db
-    .select({ total: sql<number>`COUNT(*)` })
-    .from(transactions)
-    .where(and(
-      eq(transactions.accountId, accountId),
-      sql`(${transactions.createdAt})::date = ${uploadDate}::date`
-    ));
-  return Number(total);
-}
-
-export async function deleteTransactionsByUpload(
-  accountId: number,
-  uploadDate: string
-): Promise<number> {
-  const targets = await db
-    .select({ id: transactions.id })
-    .from(transactions)
-    .where(and(
-      eq(transactions.accountId, accountId),
-      sql`(${transactions.createdAt})::date = ${uploadDate}::date`
-    ));
-
-  if (targets.length === 0) return 0;
-  const ids = targets.map(r => r.id);
-
-  // Null transferPairId on outside transactions pointing INTO the batch (revert their type)
-  const outsideCredits = await db.select({ id: transactions.id }).from(transactions)
-    .where(and(inArray(transactions.transferPairId, ids), eq(transactions.isCredit, true)));
-  const outsideDebits = await db.select({ id: transactions.id }).from(transactions)
-    .where(and(inArray(transactions.transferPairId, ids), eq(transactions.isCredit, false)));
-  if (outsideCredits.length > 0)
-    await db.update(transactions).set({ transferPairId: null, type: 'credit' })
-      .where(inArray(transactions.id, outsideCredits.map(r => r.id)));
-  if (outsideDebits.length > 0)
-    await db.update(transactions).set({ transferPairId: null, type: 'debit' })
-      .where(inArray(transactions.id, outsideDebits.map(r => r.id)));
-
-  // Null transferPairId on the batch transactions themselves
-  await db.update(transactions).set({ transferPairId: null }).where(inArray(transactions.id, ids));
-
-  // Delete junction rows (no cascade on transactionTags.transactionId FK)
-  await db.delete(transactionTags).where(inArray(transactionTags.transactionId, ids));
-
-  // Delete transactions (activityUpdateTransactions cascades automatically)
-  await db.delete(transactions).where(inArray(transactions.id, ids));
-
+/** Link reviewed `[outId, inId]` pairs as transfers. Returns how many were linked. */
+export async function linkTransferPairs(pairs: [number, number][]): Promise<number> {
+  const clean = (Array.isArray(pairs) ? pairs : []).filter(
+    (p): p is [number, number] => Array.isArray(p) && p.length === 2 && p.every((n) => Number.isInteger(n) && n > 0),
+  );
+  const linked = await linkTransferPairsHelper(clean);
   revalidatePath('/transactions');
-  return ids.length;
+  revalidatePath('/');
+  revalidatePath('/reports');
+  return linked;
+}
+
+// ── Bulk actions (Transactions selection bar) ────────────────────────────────
+// Each returns what it changed so the result toast can offer Undo.
+
+export async function bulkSetCategory(ids: number[], categoryId: number | null): Promise<BulkCategoryResult> {
+  const result = await bulkSetCategoryHelper(ids, categoryId);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function restoreTransactionCategories(previous: PreviousCategory[]): Promise<number> {
+  const n = await restoreCategoriesHelper(previous);
+  revalidatePath('/transactions');
+  return n;
+}
+
+export async function bulkAddTag(ids: number[], tagId: number): Promise<{ added: number[]; alreadyTagged: number }> {
+  const result = await addTagToTransactions(ids, tagId);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function bulkRemoveTag(ids: number[], tagId: number): Promise<number> {
+  const n = await removeTagFromTransactions(ids, tagId);
+  revalidatePath('/transactions');
+  return n;
+}
+
+export async function bulkMarkAsTransfer(ids: number[]): Promise<BulkCategoryResult> {
+  const result = await markAsTransfers(ids);
+  revalidatePath('/transactions');
+  return result;
+}
+
+export async function undoMarkAsTransfer(previous: PreviousCategory[]): Promise<number> {
+  const n = await unmarkTransfers(previous);
+  revalidatePath('/transactions');
+  return n;
 }

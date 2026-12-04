@@ -1,17 +1,14 @@
 'use client';
 
 import { useState } from 'react';
+import { BACKUP_TABLES, BACKUP_TABLE_KEYS } from '@/lib/utils/backupTables';
 
-type TableDef = { key: string; label: string; description: string };
+const tables = BACKUP_TABLES;
+const RESTORE_ORDER_HINT = BACKUP_TABLES.map((t) => t.label).join(' → ');
 
-const TABLE_ORDER = [
-  'accounts', 'categories', 'tags', 'category_tags', 'transactions', 'transaction_tags', 'rules',
-  'mappings', 'activities', 'activity_updates', 'activity_update_transactions', 'activity_transactions',
-];
-
-export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) {
-  const [exportTable, setExportTable] = useState(tables[0]?.key ?? '');
-  const [restoreTable, setRestoreTable] = useState(tables[0]?.key ?? '');
+export default function BackupRestoreClient() {
+  const [exportTable, setExportTable] = useState<string>(tables[0].key);
+  const [restoreTable, setRestoreTable] = useState<string>(tables[0].key);
   const [restoreResult, setRestoreResult] = useState<{ inserted: number; skipped: number } | { error: string } | null>(null);
   const [restoreLoading, setRestoreLoading] = useState(false);
 
@@ -45,12 +42,12 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const name = file.name.replace(/\.csv$/i, '').toLowerCase();
-      if (TABLE_ORDER.includes(name)) fileMap[name] = file;
+      if (BACKUP_TABLE_KEYS.includes(name)) fileMap[name] = file;
     }
 
-    const found = TABLE_ORDER.filter(k => fileMap[k]);
+    const found = BACKUP_TABLE_KEYS.filter(k => fileMap[k]);
     if (found.length === 0) {
-      setBulkError(`No matching CSV files found. Expected filenames like: ${TABLE_ORDER.map(k => k + '.csv').join(', ')}`);
+      setBulkError(`No matching CSV files found. Expected filenames like: ${BACKUP_TABLE_KEYS.map(k => k + '.csv').join(', ')}`);
       return;
     }
 
@@ -60,7 +57,7 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
 
     const summary: { key: string; label: string; inserted: number; skipped: number }[] = [];
 
-    for (const key of TABLE_ORDER) {
+    for (const key of BACKUP_TABLE_KEYS) {
       const file = fileMap[key];
       if (!file) continue;
       const label = tables.find(t => t.key === key)?.label ?? key;
@@ -91,11 +88,11 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
     <>
       {/* Individual export */}
       <div className="card mb-4">
-        <h2 className="card-title">Export Individual Table</h2>
-        <p className="list-item-subtitle mb-4">
+        <h2 className="card-title">Export one table</h2>
+        <p className="form-hint mb-4">
           Download a single table as a CSV file.
         </p>
-        <div className="flex gap-2 items-center" style={{ flexWrap: 'wrap' }}>
+        <div className="flex gap-2 items-center flex-wrap">
           <select
             value={exportTable}
             onChange={e => setExportTable(e.target.value)}
@@ -108,7 +105,7 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
           <a
             href={`/api/backup?table=${exportTable}`}
             download
-            className="btn btn-secondary btn-sm"
+            className="btn btn-secondary"
           >
             Download CSV
           </a>
@@ -117,18 +114,18 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
 
       {/* Bulk restore */}
       <div className="card mb-4">
-        <h2 className="card-title">Bulk Import</h2>
-        <p className="list-item-subtitle mb-4">
-          Select a directory containing CSV files exported from this app. Files are matched by name
+        <h2 className="card-title">Bulk restore</h2>
+        <p className="form-hint mb-4">
+          Select a folder containing CSV files exported from this app. Files are matched by name
           and restored in dependency order automatically.
         </p>
-        <div className="flex gap-2 items-center" style={{ flexWrap: 'wrap' }}>
-          <label className={`btn btn-primary btn-sm ${bulkLoading ? 'disabled' : ''}`} style={{ cursor: bulkLoading ? 'not-allowed' : 'pointer' }}>
-            {bulkLoading ? 'Restoring…' : 'Select Directory'}
+        <div className="flex gap-2 items-center flex-wrap">
+          <label className={`btn btn-primary${bulkLoading ? ' is-disabled' : ''}`}>
+            {bulkLoading ? 'Restoring…' : 'Select folder'}
             <input
               type="file"
               accept=".csv"
-              style={{ display: 'none' }}
+              hidden
               disabled={bulkLoading}
               {...({ webkitdirectory: '', multiple: true } as React.InputHTMLAttributes<HTMLInputElement>)}
               onChange={e => {
@@ -141,12 +138,12 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
           </label>
         </div>
         {bulkError && (
-          <p style={{ color: '#ef4444', fontSize: '0.875rem', marginTop: '0.75rem' }}>{bulkError}</p>
+          <p className="form-error mt-3">{bulkError}</p>
         )}
         {bulkResults && (
-          <div style={{ marginTop: '0.75rem' }}>
+          <div className="mt-3">
             {bulkResults.map(r => (
-              <div key={r.key} style={{ fontSize: '0.875rem', color: '#10b981' }}>
+              <div key={r.key} className="form-success">
                 {r.label}: {r.inserted} imported, {r.skipped} skipped
               </div>
             ))}
@@ -156,12 +153,12 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
 
       {/* Individual restore */}
       <div className="card">
-        <h2 className="card-title">Restore Individual Table</h2>
-        <p className="list-item-subtitle mb-4">
+        <h2 className="card-title">Restore one table</h2>
+        <p className="form-hint mb-4">
           Upload a single CSV file to restore one table. Existing records (same ID) are skipped.
-          Restore in order: Accounts → Categories → Tags → Category Tags → Transactions → Transaction Tags → Rules → Mappings → Activities → Activity Updates → Activity Update Transactions.
+          Restore in order: {RESTORE_ORDER_HINT}.
         </p>
-        <div className="flex gap-2 items-center mb-3" style={{ flexWrap: 'wrap' }}>
+        <div className="flex gap-2 items-center flex-wrap mb-3">
           <select
             value={restoreTable}
             onChange={e => { setRestoreTable(e.target.value); setRestoreResult(null); }}
@@ -171,12 +168,12 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
               <option key={t.key} value={t.key}>{t.label}</option>
             ))}
           </select>
-          <label className={`btn btn-secondary btn-sm ${restoreLoading ? 'disabled' : ''}`} style={{ cursor: restoreLoading ? 'not-allowed' : 'pointer' }}>
+          <label className={`btn btn-secondary${restoreLoading ? ' is-disabled' : ''}`}>
             {restoreLoading ? 'Restoring…' : 'Upload CSV'}
             <input
               type="file"
               accept=".csv"
-              style={{ display: 'none' }}
+              hidden
               disabled={restoreLoading}
               onChange={e => {
                 const file = e.target.files?.[0];
@@ -187,12 +184,12 @@ export default function BackupRestoreClient({ tables }: { tables: TableDef[] }) 
           </label>
         </div>
         {restoreResult && !('error' in restoreResult) && (
-          <p style={{ fontSize: '0.875rem', color: '#10b981' }}>
+          <p className="form-success">
             {restoreResult.inserted} imported, {restoreResult.skipped} skipped
           </p>
         )}
         {restoreResult && 'error' in restoreResult && (
-          <p style={{ fontSize: '0.875rem', color: '#ef4444' }}>{restoreResult.error}</p>
+          <p className="form-error">{restoreResult.error}</p>
         )}
       </div>
     </>

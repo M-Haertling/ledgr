@@ -4,11 +4,13 @@ import { db } from '@/lib/db';
 import { activities, activityUpdates, activityUpdateTransactions, activityTransactions } from '@/lib/db/schema';
 import { eq, and, asc, desc } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
+import { syncActivityStatus } from '@/lib/api/activities';
+import { DEFAULT_ACTIVITY_STATUS } from '@/lib/utils/activityStatus';
 
 export async function createActivity(formData: FormData) {
   const name = formData.get('name') as string;
   const description = formData.get('description') as string | null;
-  const status = (formData.get('status') as string) || 'TODO';
+  const status = (formData.get('status') as string) || DEFAULT_ACTIVITY_STATUS;
   const type = (formData.get('type') as string) || null;
   const budgetRaw = formData.get('budget') as string | null;
   const budget = budgetRaw ? budgetRaw : null;
@@ -56,9 +58,7 @@ export async function addActivityUpdate(activityId: number, formData: FormData) 
     date,
   });
 
-  if (newStatus) {
-    await db.update(activities).set({ status: newStatus }).where(eq(activities.id, activityId));
-  }
+  await syncActivityStatus(activityId);
 
   revalidatePath('/activities');
   revalidatePath(`/activities/${activityId}`);
@@ -78,9 +78,7 @@ export async function updateActivityUpdate(id: number, activityId: number, formD
     .set({ content, newStatus: newStatus || null, date })
     .where(eq(activityUpdates.id, id));
 
-  if (newStatus) {
-    await db.update(activities).set({ status: newStatus }).where(eq(activities.id, activityId));
-  }
+  await syncActivityStatus(activityId);
 
   revalidatePath('/activities');
   revalidatePath(`/activities/${activityId}`);
@@ -88,6 +86,7 @@ export async function updateActivityUpdate(id: number, activityId: number, formD
 
 export async function deleteActivityUpdate(id: number, activityId: number, _formData: FormData) {
   await db.delete(activityUpdates).where(eq(activityUpdates.id, id));
+  await syncActivityStatus(activityId);
   revalidatePath('/activities');
   revalidatePath(`/activities/${activityId}`);
 }

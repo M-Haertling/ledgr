@@ -1,19 +1,23 @@
 export const dynamic = 'force-dynamic';
 
 import { db } from '@/lib/db';
-import { transactions, categories } from '@/lib/db/schema';
-import { desc, asc, and, isNotNull, sql, count, type SQL } from 'drizzle-orm';
+import { transactions, categories, uploads, categorizationRules } from '@/lib/db/schema';
+import { desc, asc, and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import Link from 'next/link';
 import TransactionsTable from './TransactionsTable';
 import FiltersClient from './FiltersClient';
 import AddTransactionDialog from './AddTransactionDialog';
-import DeleteUploadDialog from './DeleteUploadDialog';
-import { deduplicateTransactions } from '@/lib/actions/transactions';
+import TransactionsMenu from './TransactionsMenu';
 import { expandCategoryIds } from '@/lib/utils/categories';
 import { buildCategoryOptions } from '@/lib/utils/categoryOptions';
 import { buildTransactionFilters } from '@/lib/api/transactionFilters';
+import { getTransactionTotals } from '@/lib/api/transactionTotals';
+import { formatMoney, moneyClass } from '@/lib/utils/amount';
+import { pluralize } from '@/lib/utils/text';
+import PageHeader from '@/app/components/PageHeader';
 import { getActivitiesForSelect } from '@/lib/actions/activities';
+import { periodFromParams, periodRange } from '@/lib/utils/period';
 
 const PAGE_SIZE = 50;
 
@@ -33,8 +37,15 @@ export default async function TransactionsPage({
   const search = params.search as string | undefined;
   const uncategorized = params.uncategorized === 'true';
   const typeFilter = params.type as string | undefined;
-  const from = params.from ? new Date(params.from as string) : undefined;
-  const to = params.to ? new Date(params.to as string) : undefined;
+  // A named period is resolved here, so a bookmarked "This month" stays current;
+  // bare from/to dates (links from Reports and the Dashboard) are a custom period.
+  const customFrom = (params.from as string) || '';
+  const customTo = (params.to as string) || '';
+  const period = periodFromParams({ period: params.period as string, from: customFrom, to: customTo }, 'all');
+  const range = periodRange(period, new Date(), { from: customFrom, to: customTo });
+  const from = range.from ? new Date(range.from) : undefined;
+  const to = range.to ? new Date(range.to) : undefined;
+  const uploadId = params.uploadId ? parseInt(params.uploadId as string) || undefined : undefined;
 
   // Sorting
   const sortCol = (params.sortCol as string) || 'date';
@@ -66,6 +77,7 @@ export default async function TransactionsPage({
     type: typeFilter,
     from,
     to,
+    uploadId,
     // Filtering by category/tag should surface split line items, since a split
     // parent's own category is cleared and only its children carry the category.
     matchChildrenWhenFiltered: true,
@@ -83,10 +95,9 @@ export default async function TransactionsPage({
   const sortField = sortMap[sortCol] || transactions.date;
   const orderBy = sortDir === 'asc' ? asc(sortField) : desc(sortField);
 
-  // Count for pagination
-  const [{ total }] = await db.select({ total: count() })
-    .from(transactions)
-    .where(whereClause);
+  // Totals across every page of the current filter (same WHERE, so split rows aren't double-counted)
+  const totals = await getTransactionTotals(whereClause);
+  const total = totals.count;
 
   const totalPages = Math.max(1, Math.ceil(Number(total) / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -107,12 +118,17 @@ export default async function TransactionsPage({
       },
     },
     where: whereClause,
-    orderBy: [orderBy],
+    // Tie-break on id so rows sharing a date (or amount) keep their order across edits and pages.
+    orderBy: [orderBy, sortDir === 'asc' ? asc(transactions.id) : desc(transactions.id)],
     limit: PAGE_SIZE,
     offset: safePage * PAGE_SIZE,
   });
 
   const allAccounts = await db.query.accounts.findMany();
+  const uploadInfo = uploadId
+    ? await db.query.uploads.findFirst({ where: eq(uploads.id, uploadId), with: { account: { columns: { name: true } } } })
+        .then(u => u && { fileName: u.fileName, accountName: u.account.name })
+    : undefined;
   const allTags = await db.query.tags.findMany();
   const allActivities = await getActivitiesForSelect();
 
@@ -122,30 +138,57 @@ export default async function TransactionsPage({
     .where(isNotNull(transactions.categoryId));
 
   const categoryOptions = buildCategoryOptions(enrichedCategories);
+  const ruleTypes = (await db.selectDistinct({ ruleType: categorizationRules.ruleType }).from(categorizationRules))
+    .map((r) => r.ruleType)
+    .filter((t): t is string => !!t)
+    .sort((a, b) => a.localeCompare(b));
+  const ruleData = {
+    categoryOptions,
+    accounts: allAccounts.map(a => ({ id: a.id, name: a.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    tags: allTags.map(t => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name)),
+    ruleTypes,
+  };
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-4">
-        <h1>Transactions <span style={{ color: 'var(--text-muted)', fontSize: '1rem', fontWeight: 400 }}>({Number(total).toLocaleString()})</span></h1>
-        <div className="flex gap-2">
-          <form action={async () => {
-            'use server';
-            await deduplicateTransactions();
-          }}>
-            <button type="submit" className="btn btn-secondary">Deduplicate</button>
-          </form>
-          <DeleteUploadDialog accounts={allAccounts} />
-          <AddTransactionDialog accounts={allAccounts} categories={enrichedCategories} />
-          <Link href="/transactions/upload" className="btn btn-primary">
-            Upload CSV
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        title="Transactions"
+        actions={
+          <>
+            <AddTransactionDialog accounts={allAccounts} categories={enrichedCategories} />
+            <Link href="/transactions/upload" className="btn btn-primary">
+              Upload CSV
+            </Link>
+            <TransactionsMenu />
+          </>
+        }
+      />
+
+      {uploadId && (() => {
+        const clearParams = new URLSearchParams();
+        for (const [k, v] of Object.entries(params)) {
+          if (k !== 'uploadId' && k !== 'page' && typeof v === 'string') clearParams.set(k, v);
+        }
+        const qs = clearParams.toString();
+        return (
+          <div className="card card-banner mb-4">
+            <span>
+              Showing transactions from upload #{uploadId}
+              {uploadInfo && <> — {uploadInfo.fileName ?? 'legacy upload'} ({uploadInfo.accountName})</>}
+            </span>
+            <span className="flex gap-2">
+              <Link href="/transactions/upload" className="btn btn-secondary btn-sm">Upload history</Link>
+              <Link href={`/transactions${qs ? `?${qs}` : ''}`} className="btn btn-secondary btn-sm">Clear</Link>
+            </span>
+          </div>
+        );
+      })()}
 
       <FiltersClient
         initialSearch={search || ''}
-        initialFrom={(params.from as string) || ''}
-        initialTo={(params.to as string) || ''}
+        initialPeriod={period}
+        initialFrom={period === 'custom' ? customFrom : ''}
+        initialTo={period === 'custom' ? customTo : ''}
         initialType={typeFilter || ''}
         initialUncategorized={uncategorized}
         initialAccountIds={accountIds.map(String)}
@@ -153,10 +196,21 @@ export default async function TransactionsPage({
         initialTagIds={tagIds.map(String)}
         sortCol={sortCol}
         sortDir={sortDir}
-        accounts={allAccounts.map(a => ({ id: a.id, name: a.name }))}
+        uploadId={uploadId}
+        accounts={allAccounts.map(a => ({ id: a.id, name: a.name, color: a.color }))}
         categoryOptions={categoryOptions}
-        tags={allTags.map(t => ({ id: t.id, name: `#${t.name}` }))}
+        tags={allTags.map(t => ({ id: t.id, name: t.name }))}
       />
+
+      <div className="totals-bar" aria-label="Totals for the current filter">
+        <span><strong>{pluralize(totals.count, 'transaction')}</strong></span>
+        <span>Out <strong className="money-out">{formatMoney(-totals.moneyOut)}</strong></span>
+        <span>In <strong className="money-in">{formatMoney(totals.moneyIn, { signed: true })}</strong></span>
+        <span>Net <strong className={moneyClass(totals.net >= 0)}>{formatMoney(totals.net, { signed: true })}</strong></span>
+        {totals.transferCount > 0 && (
+          <span className="text-muted">{pluralize(totals.transferCount, 'transfer')} not counted</span>
+        )}
+      </div>
 
       <TransactionsTable
         transactions={allTransactions}
@@ -168,6 +222,7 @@ export default async function TransactionsPage({
         totalPages={totalPages}
         sortCol={sortCol}
         sortDir={sortDir}
+        ruleData={ruleData}
       />
     </div>
   );

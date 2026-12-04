@@ -3,16 +3,27 @@ export const dynamic = 'force-dynamic';
 import { db } from '@/lib/db';
 import { tags, categories, categoryTags } from '@/lib/db/schema';
 import { createTag, deleteTag, updateTag } from '@/lib/actions/tags';
-import { desc } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import EditTagForm from './EditTagForm';
+import PageHeader from '@/app/components/PageHeader';
+import NewItemDialog from '@/app/components/NewItemDialog';
 import CategoryTagManager from './CategoryTagManager';
-import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
+import SetupTable, { type SetupColumn } from '@/app/components/SetupTable';
+import { getTagUsage } from '@/lib/api/usage';
+
+const COLUMNS: SetupColumn[] = [
+  { label: 'Tag', width: '12rem' },
+  { label: 'Auto-tag categories' },
+  { label: 'Transactions', width: '8rem', align: 'right' },
+  { label: 'Actions', width: '6rem', srOnly: true },
+];
 
 export default async function TagsPage() {
-  const [allTags, allCategories, allCategoryTags] = await Promise.all([
-    db.query.tags.findMany({ orderBy: [desc(tags.createdAt)] }),
+  const [allTags, allCategories, allCategoryTags, tagUsage] = await Promise.all([
+    db.query.tags.findMany({ orderBy: [asc(tags.name)] }),
     db.select().from(categories).orderBy(categories.name),
     db.select().from(categoryTags),
+    getTagUsage(),
   ]);
 
   // Build a map of tagId -> categoryIds
@@ -25,54 +36,46 @@ export default async function TagsPage() {
 
   return (
     <div>
-      <h1 className="mb-4">Manage Tags</h1>
-
-      <div className="card">
-        <h2 className="card-title">Add New Tag</h2>
-        <form action={createTag}>
-          <div className="flex gap-4">
-            <div className="form-group w-full">
-              <label htmlFor="name" className="form-label">Tag Name</label>
-              <input
-                type="text"
-                id="name"
-                name="name"
-                className="form-input"
-                placeholder="e.g. Personal, Business, Vacation"
-                required
-              />
+      <PageHeader
+        title="Tags"
+        count={allTags.length}
+        actions={
+          <NewItemDialog label="New tag" title="New tag" action={createTag} submitLabel="Add tag" itemName="tag">
+            <div className="form-group">
+              <label htmlFor="name" className="form-label">Tag name</label>
+              <input type="text" id="name" name="name" className="form-input" placeholder="e.g. Personal, Business, Vacation" required />
             </div>
-            <div className="flex items-center mt-4">
-              <button type="submit" className="btn btn-primary">Add Tag</button>
-            </div>
-          </div>
-        </form>
-      </div>
+          </NewItemDialog>
+        }
+      />
 
-      <div className="list-container mt-4">
-        {allTags.length === 0 ? (
-          <div className="list-item">
-            <p className="text-muted">No tags found. Add one above.</p>
-          </div>
-        ) : (
-          allTags.map((tag) => (
-            <div key={tag.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: '0.5rem' }}>
-              <div className="flex w-full" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <EditTagForm tag={tag} updateAction={updateTag.bind(null, tag.id)} />
-                <ConfirmDeleteButton action={deleteTag.bind(null, tag.id)} />
-              </div>
-              <div className="flex items-center gap-2" style={{ paddingLeft: '0.25rem' }}>
-                <span className="text-muted text-sm" style={{ whiteSpace: 'nowrap' }}>Auto-tag categories:</span>
+      {allTags.length === 0 ? (
+        <div className="card empty-state">
+          <p>No tags yet. Add one with the New tag button.</p>
+        </div>
+      ) : (
+        <SetupTable columns={COLUMNS}>
+          <tbody>
+            {allTags.map((tag) => (
+              <EditTagForm
+                key={tag.id}
+                tag={tag}
+                updateAction={updateTag.bind(null, tag.id)}
+                deleteAction={deleteTag.bind(null, tag.id)}
+                transactionCount={tagUsage.get(tag.id) ?? 0}
+                columnCount={COLUMNS.length}
+              >
                 <CategoryTagManager
                   tagId={tag.id}
+                  tagName={tag.name}
                   allCategories={allCategories}
                   linkedCategoryIds={tagCategoryMap.get(tag.id) ?? []}
                 />
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+              </EditTagForm>
+            ))}
+          </tbody>
+        </SetupTable>
+      )}
     </div>
   );
 }

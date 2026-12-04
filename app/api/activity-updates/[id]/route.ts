@@ -1,8 +1,10 @@
 import { db } from '@/lib/db';
-import { activities, activityUpdates } from '@/lib/db/schema';
+import { activityUpdates } from '@/lib/db/schema';
 import { eq } from 'drizzle-orm';
 import { NextResponse } from 'next/server';
 import { UpdateActivityUpdateBody } from '@/lib/schemas/activity-updates';
+import { syncActivityStatus } from '@/lib/api/activities';
+import { normalizeActivityStatus } from '@/lib/utils/activityStatus';
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -38,13 +40,11 @@ export async function PUT(req: Request, { params }: Params) {
 
     const { content, date, newStatus } = result.data;
     const [updated] = await db.update(activityUpdates)
-      .set({ content, newStatus: newStatus ?? null, date: new Date(date) })
+      .set({ content, newStatus: newStatus ? normalizeActivityStatus(newStatus) : null, date: new Date(date) })
       .where(eq(activityUpdates.id, updateId))
       .returning();
 
-    if (newStatus) {
-      await db.update(activities).set({ status: newStatus }).where(eq(activities.id, existing.activityId));
-    }
+    await syncActivityStatus(existing.activityId);
 
     return NextResponse.json(updated);
   } catch {
@@ -59,8 +59,10 @@ export async function DELETE(_req: Request, { params }: Params) {
 
     const [deleted] = await db.delete(activityUpdates)
       .where(eq(activityUpdates.id, updateId))
-      .returning({ id: activityUpdates.id });
+      .returning({ id: activityUpdates.id, activityId: activityUpdates.activityId });
     if (!deleted) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    await syncActivityStatus(deleted.activityId);
 
     return NextResponse.json({ success: true });
   } catch {
