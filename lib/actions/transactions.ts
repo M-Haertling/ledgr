@@ -7,6 +7,7 @@ import { revalidatePath } from 'next/cache';
 import {
   deduplicateTransactions as deduplicateHelper,
   updateTransactionCategory as updateCategoryHelper,
+  nextOccurrence,
 } from '@/lib/api/transactions';
 import { parseDateOnly } from '@/lib/utils/date';
 import {
@@ -42,12 +43,17 @@ export async function addTransaction(data: {
   categoryId?: number | null;
   notes?: string | null;
 }) {
-  await db.insert(transactions).values({
+  const key = {
     accountId: data.accountId,
     date: parseDateOnly(data.date) ?? new Date(data.date),
     description: data.description,
     amount: Math.abs(data.amount).toString(),
     isCredit: data.isCredit,
+  };
+  await db.insert(transactions).values({
+    ...key,
+    // A second identical transaction is a real one entered on purpose.
+    occurrence: await nextOccurrence(key),
     type: data.isCredit ? 'credit' : 'debit',
     categoryId: data.categoryId ?? null,
     notes: data.notes ?? null,

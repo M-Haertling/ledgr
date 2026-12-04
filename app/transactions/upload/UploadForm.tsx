@@ -7,6 +7,10 @@ import { parseCsvRows, repairSplitAmounts } from '@/lib/utils/csv';
 import ConfirmDeleteButton from '@/app/components/ConfirmDeleteButton';
 import Icon from '@/app/components/Icon';
 import { useAction } from '@/app/components/useAction';
+import UploadCheck, { defaultInclude } from './UploadCheck';
+import type { UploadPlan } from '@/lib/api/uploadImport';
+import { applyTemplate, readTemplateConfig, type TemplateConfig } from '@/lib/utils/uploadParsing';
+import { pluralize } from '@/lib/utils/text';
 
 type AmountMode = 'single' | 'split';
 type FailedRow = { rowNumber: number; row: string[]; reason: string };
@@ -32,6 +36,16 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   const [uploading, setUploading] = useState(false);
   const [result, setResult] = useState<UploadResult | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // The upload check (dry run): what importing would do, and which rows to import.
+  const [plan, setPlan] = useState<UploadPlan | null>(null);
+  const [include, setInclude] = useState<Set<number>>(new Set());
+  const [checking, setChecking] = useState(false);
+  // Saved columns a chosen template couldn't find in this file's header.
+  const [templateMissing, setTemplateMissing] = useState<string[]>([]);
+  const templateRef = useRef<TemplateConfig | null>(null);
+
+  // Any change to the file or mapping makes the check stale.
+  useEffect(() => { setPlan(null); }, [csvData, mapping, accountId, hasHeader, amountMode]);
   // The result summary sits below a long mapping form; bring it into view when it arrives.
   const resultRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -73,16 +87,27 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
 
   const accountTemplates = templates.filter(t => t.accountId.toString() === accountId);
 
+  /**
+   * Map the file's columns from a template: by header name when the template
+   * remembers them (so a bank reordering columns doesn't shift anything), else
+   * by position. Saved columns missing from this file are listed as a warning.
+   */
+  const applyTemplateTo = (config: TemplateConfig, rows: string[][] | null, header: boolean) => {
+    const { mapping: next, missing } = applyTemplate(config, rows && header ? rows[0] : null);
+    setMapping(next);
+    setTemplateMissing(missing);
+    setAmountMode(next.credit !== undefined || next.debit !== undefined || config.mapping.credit !== undefined || config.mapping.debit !== undefined ? 'split' : 'single');
+  };
+
   /** Choose a saved template and apply its column mapping. */
   const chooseTemplate = (id: string) => {
     setSelectedTemplateId(id);
     const template = templates.find(t => t.id.toString() === id);
-    if (!template) return;
-    const config = template.config as Record<string, number>;
-    setMapping(config);
+    if (!template) { templateRef.current = null; setTemplateMissing([]); return; }
+    const config = readTemplateConfig(template.config);
+    templateRef.current = config;
+    applyTemplateTo(config, csvData, hasHeader);
     setTemplateName(template.name);
-    // Detect mode from saved config
-    setAmountMode(config.credit !== undefined || config.debit !== undefined ? 'split' : 'single');
   };
 
   const handleDeleteTemplate = async (templateId: number) => {
@@ -90,6 +115,8 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     if (!result.ok) return;
     setTemplates(templates.filter(t => t.id !== templateId));
     setSelectedTemplateId('');
+    templateRef.current = null;
+    setTemplateMissing([]);
     clearFormState();
   };
 
@@ -101,7 +128,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
       const reader = new FileReader();
       reader.onload = (event) => {
         const text = event.target?.result as string;
-        setCsvData(repairSplitAmounts(parseCsvRows(text).filter(row => row.length > 1)));
+        const rows = repairSplitAmounts(parseCsvRows(text).filter(row => row.length > 1));
+        setCsvData(rows);
+        setResult(null);
+        // A template chosen before the file was picked is matched against its header now.
+        if (templateRef.current) applyTemplateTo(templateRef.current, rows, hasHeader);
       };
       reader.readAsText(selectedFile);
     }
@@ -132,10 +163,6 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
   const sampleRow = csvData ? (hasHeader ? csvData[1] : csvData[0]) : null;
   const previewDataRows = csvData ? (hasHeader ? csvData.slice(1, 4) : csvData.slice(0, 3)) : [];
 
-  /** A preview cell for one mapped field, or a muted "(unmapped)". */
-  const mappedCell = (row: string[], field: string) =>
-    mapping[field] !== undefined ? row[mapping[field]] : <span className="text-muted">(unmapped)</span>;
-
   const getAmountDisplay = (row: string[]) => {
     if (amountMode === 'split') {
       const credit = mapping.credit !== undefined ? row[mapping.credit] : null;
@@ -145,9 +172,34 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
     return mapping.amount !== undefined ? row[mapping.amount] : '';
   };
 
+  /** Run the upload check: parse every row server-side and compare with the account, writing nothing. */
+  const handleCheck = async () => {
+    if (!file || !accountId || !csvData) return;
+    setChecking(true);
+    setUploadError(null);
+    try {
+      const response = await fetch('/api/transactions/upload', {
+        method: 'POST',
+        body: JSON.stringify({ accountId, csvData, mapping, hasHeader, dryRun: true }),
+      });
+      if (!response.ok) {
+        setUploadError("Couldn't check the file. Check the column mapping, then try again.");
+        return;
+      }
+      const data: UploadPlan = await response.json();
+      setPlan(data);
+      setInclude(defaultInclude(data));
+    } catch {
+      setUploadError("Couldn't reach the server. Check your connection and try again.");
+    } finally {
+      setChecking(false);
+    }
+  };
+
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!file || !accountId || !csvData) return;
+    if (!plan) { await handleCheck(); return; }
 
     setUploading(true);
     setResult(null);
@@ -163,16 +215,18 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
           saveTemplate,
           hasHeader,
           fileName: file.name,
+          include: [...include],
         }),
       });
 
       if (response.ok) {
         const data = await response.json();
         setResult({ uploadId: data.uploadId, imported: data.imported, skipped: data.skipped, failed: data.failed, failedRows: data.failedRows ?? [] });
+        setPlan(null);
         clearFormState();
         router.refresh(); // refresh the upload history below the form
       } else {
-        setUploadError('Upload failed. Check the file and column mapping, then try again.');
+        setUploadError('The upload failed and nothing was imported. Check the file and column mapping, then try again.');
       }
     } catch {
       setUploadError("Couldn't reach the server, so nothing was imported. Check your connection and try again.");
@@ -230,6 +284,11 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                 />
               )}
             </div>
+            {templateMissing.length > 0 && (
+              <p className="form-error mt-1" role="alert">
+                This file has no {templateMissing.map(n => `"${n}"`).join(', ')} column, so {templateMissing.length === 1 ? 'that field is' : 'those fields are'} unmapped. Pick the right column below.
+              </p>
+            )}
           </div>
         )}
 
@@ -383,51 +442,12 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
               </div>
             </div>
 
-            <div className="mt-4">
-              <h4 className="section-label">Output preview</h4>
-              <div className="table-container">
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Description</th>
-                      {amountMode === 'single' ? (
-                        <>
-                          <th>Amount</th>
-                          <th>Is credit</th>
-                        </>
-                      ) : (
-                        <>
-                          <th>Credit</th>
-                          <th>Debit</th>
-                        </>
-                      )}
-                      <th>Category</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {previewDataRows.map((row, i) => (
-                      <tr key={i}>
-                        <td>{mappedCell(row, 'date')}</td>
-                        <td>{mappedCell(row, 'description')}</td>
-                        {amountMode === 'single' ? (
-                          <>
-                            <td>{mappedCell(row, 'amount')}</td>
-                            <td>{mappedCell(row, 'isCredit')}</td>
-                          </>
-                        ) : (
-                          <>
-                            <td>{mappedCell(row, 'credit')}</td>
-                            <td>{mappedCell(row, 'debit')}</td>
-                          </>
-                        )}
-                        <td>{mappedCell(row, 'category')}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            {plan && !result && (
+              <div className="mt-4">
+                <h4 className="section-label">Check before importing</h4>
+                <UploadCheck plan={plan} include={include} onChange={setInclude} />
               </div>
-            </div>
+            )}
 
             {result ? (
               <div ref={resultRef} className="card card-inset mt-4" role="status">
@@ -438,7 +458,7 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
                   </div>
                   <div className="stat">
                     <div className="stat-value text-muted">{result.skipped.toLocaleString()}</div>
-                    <div className="stat-label">Skipped (duplicates)</div>
+                    <div className="stat-label">Skipped</div>
                   </div>
                   <div className="stat">
                     <div className={`stat-value ${result.failed > 0 ? 'text-danger' : 'text-muted'}`}>{result.failed.toLocaleString()}</div>
@@ -500,9 +520,15 @@ export default function UploadForm({ accounts, templates: initialTemplates }: { 
             ) : (
               <>
                 {uploadError && <p className="form-error mt-4" role="alert">{uploadError}</p>}
-                <button type="submit" className="btn btn-primary mt-4 w-full" disabled={uploading}>
-                  {uploading ? 'Uploading…' : 'Finish upload'}
-                </button>
+                {plan ? (
+                  <button type="submit" className="btn btn-primary mt-4 w-full" disabled={uploading || include.size === 0}>
+                    {uploading ? 'Importing…' : include.size === 0 ? 'Nothing selected to import' : `Import ${pluralize(include.size, 'transaction')}`}
+                  </button>
+                ) : (
+                  <button type="submit" className="btn btn-primary mt-4 w-full" disabled={checking}>
+                    {checking ? 'Checking…' : 'Check file'}
+                  </button>
+                )}
               </>
             )}
           </div>

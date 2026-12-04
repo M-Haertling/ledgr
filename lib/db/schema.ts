@@ -85,12 +85,17 @@ export const transactions = pgTable('transactions', {
   isSplit: boolean('is_split').notNull().default(false),
   // The CSV upload that imported this row (null for manual entries and split line items).
   uploadId: integer('upload_id').references((): AnyPgColumn => uploads.id, { onDelete: 'set null' }),
+  // Which copy this is among identical top-level rows (same account, date,
+  // description, amount and direction): 0 for the first, 1 for a second identical
+  // charge, and so on. Part of the dedup key, so a file with two identical $5
+  // charges imports both, while re-uploading it still skips both.
+  occurrence: integer('occurrence').notNull().default(0),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 }, (table) => [
   // Only top-level transactions participate in dedup; split line items are exempt
   // (multiple items can share the same amount/description/date).
   uniqueIndex('transactions_dedup')
-    .on(table.accountId, table.date, table.description, table.amount)
+    .on(table.accountId, table.date, table.description, table.amount, table.isCredit, table.occurrence)
     .where(sql`${table.parentTransactionId} IS NULL`),
   index('transactions_upload_id_idx').on(table.uploadId),
 ]);

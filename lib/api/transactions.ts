@@ -69,14 +69,45 @@ export function mapTransaction(tx: TransactionWithRelations) {
   };
 }
 
+/**
+ * The `occurrence` a new top-level row would take: one past the highest copy of
+ * the same account/date/description/amount/direction, or 0 when it's the first.
+ * Used by manual entry so adding a second identical transaction is allowed.
+ */
+export async function nextOccurrence(key: {
+  accountId: number;
+  date: Date;
+  description: string;
+  amount: string;
+  isCredit: boolean;
+}): Promise<number> {
+  const [row] = await db
+    .select({ next: sql<number>`COALESCE(MAX(${transactions.occurrence}) + 1, 0)` })
+    .from(transactions)
+    .where(and(
+      eq(transactions.accountId, key.accountId),
+      eq(transactions.date, key.date),
+      eq(transactions.description, key.description),
+      eq(transactions.amount, key.amount),
+      eq(transactions.isCredit, key.isCredit),
+      isNull(transactions.parentTransactionId),
+    ));
+  return Number(row?.next ?? 0);
+}
+
 export async function deduplicateTransactions(): Promise<number> {
   // Only dedup top-level transactions; split line items are exempt from the
-  // dedup key and must never be merged/deleted here.
+  // dedup key and must never be merged/deleted here. The key includes direction
+  // and occurrence, so repeated identical charges (occurrence 0, 1, …) are
+  // separate transactions and are never removed here.
   const keepers = db
     .select({ id: sql<number>`MIN(id)` })
     .from(transactions)
     .where(isNull(transactions.parentTransactionId))
-    .groupBy(transactions.accountId, transactions.date, transactions.description, transactions.amount);
+    .groupBy(
+      transactions.accountId, transactions.date, transactions.description, transactions.amount,
+      transactions.isCredit, transactions.occurrence,
+    );
 
   const duplicates = await db
     .select({ id: transactions.id })

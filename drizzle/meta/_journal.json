@@ -148,6 +148,13 @@
       "when": 1776995369728,
       "tag": "0020_account_color",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1777081769728,
+      "tag": "0021_transaction_occurrence",
+      "breakpoints": true
     }
   ]
 }

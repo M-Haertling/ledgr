@@ -9,6 +9,11 @@ type FormAction = (formData: FormData) => Promise<void> | void;
  * Click-twice confirm button. With `action` it submits a form, run through
  * `useAction` so a failure shows `errorMessage` as a toast instead of crashing
  * the page; with `onClick` the caller handles errors.
+ *
+ * An icon button (`className` contains `icon-btn`) keeps its icon while it waits
+ * for the second click: the icon turns red and jiggles, and the tooltip and
+ * accessible name come from `confirmLabel` ("Delete 3 transactions?" → "Click
+ * again to delete 3 transactions"), so the button never changes size. Text buttons swap their label for `confirmLabel`.
  */
 export default function ConfirmDeleteButton({
   action,
@@ -42,7 +47,11 @@ export default function ConfirmDeleteButton({
     timerRef.current = setTimeout(() => setConfirming(false), 3000);
   };
 
+  const isIcon = className.split(/\s+/).includes('icon-btn');
   const buttonClass = `${className}${confirming ? ' btn-confirm-pending' : ''}`;
+  const shown = confirming && !isIcon ? confirmLabel : label;
+  const buttonTitle = confirming && isIcon ? confirmHint(confirmLabel) : title;
+  const ariaLabel = isIcon ? buttonTitle ?? 'Delete' : undefined;
 
   if (onClick) {
     return (
@@ -50,7 +59,8 @@ export default function ConfirmDeleteButton({
         type="button"
         className={buttonClass}
         style={style}
-        title={title}
+        title={buttonTitle}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => {
           if (!confirming) {
@@ -62,7 +72,7 @@ export default function ConfirmDeleteButton({
           }
         }}
       >
-        {confirming ? confirmLabel : label}
+        {shown}
       </button>
     );
   }
@@ -73,7 +83,8 @@ export default function ConfirmDeleteButton({
         type="submit"
         className={buttonClass}
         style={style}
-        title={title}
+        title={buttonTitle}
+        aria-label={ariaLabel}
         disabled={disabled}
         onClick={(e) => {
           if (!confirming) {
@@ -84,8 +95,15 @@ export default function ConfirmDeleteButton({
           }
         }}
       >
-        {confirming ? confirmLabel : label}
+        {shown}
       </button>
     </form>
   );
+}
+
+/** "Delete 3 transactions?" → "Click again to delete 3 transactions". */
+function confirmHint(confirmLabel: React.ReactNode): string {
+  if (typeof confirmLabel !== 'string' || !confirmLabel.trim()) return 'Click again to confirm';
+  const action = confirmLabel.trim().replace(/\?$/, '');
+  return `Click again to ${action.charAt(0).toLowerCase()}${action.slice(1)}`;
 }

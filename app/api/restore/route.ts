@@ -129,6 +129,8 @@ export async function POST(req: Request) {
           isSplit: r.is_split === 'true',
           parentTransactionId: r.parent_transaction_id ? parseInt(r.parent_transaction_id) : null,
           uploadId: r.upload_id ? parseInt(r.upload_id) : null,
+          // Backups from before occurrence existed were unique on the old key, so 0 is right for them.
+          occurrence: r.occurrence ? parseInt(r.occurrence) : 0,
           createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing().returning({ id: transactions.id });
         if (result.length > 0) {
