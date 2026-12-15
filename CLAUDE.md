@@ -104,6 +104,7 @@ See `features.md`.
         - `/activities/[id]/updates/route.ts`: Add activity updates.
         - `/activity-updates/[id]/route.ts`: Edit/delete individual activity updates.
         - `/openapi.json/route.ts`: Serves the auto-generated OpenAPI 3.0.3 spec.
+- `proxy.ts`: Next 16 proxy (formerly middleware) — HTTP Basic auth over every route except Next's static assets, when `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are both set (passed through by `docker-compose.yml`; unset = auth off, e.g. the test stack). The check is the pure `lib/utils/basicAuth.ts`.
 - `/scripts`: Node.js utility scripts run outside the app.
     - `import.mjs`: CSV import script for bulk-loading transactions directly via pg.
     - `migrate.mjs`: Drizzle migration runner for applying schema migrations.
@@ -156,6 +157,7 @@ See `features.md`.
         - `topN.ts`: `splitTopN(totals, n)` — the n largest keys (largest first) and the rest, for folding a chart's long tail into "Other".
         - `chartColors.ts`: `distinctColors` — keeps each series' own category color but recolors later duplicates (two groups both orange) from `CHART_PALETTE`, so Reports lines/slices stay distinguishable. Applied to the over-time chart.
         - `uploadParsing.ts`: Pure upload parsing shared by the check and the import — `parseAmount` (`$1,234.50`, `-$ 2,021.24`, `(12.34)` and `12.34-` → negative), `parseUploadRows` (CSV rows + field→column mapping → parsed rows or failures with file line numbers; descriptions kept verbatim since they're part of the dedup key), `dedupKey` (date, cents, direction, description), `fileOccurrences`, `looksLikeBalanceLine`, and the template helpers `readTemplateConfig` (old flat configs still read), `buildTemplateConfig` (saves header names) and `applyTemplate` (matches columns by header name).
+        - `basicAuth.ts`: `basicAuthFromEnv`, `parseBasicAuthHeader` (UTF-8, colons allowed in the password), `constantTimeEqual`, `isAuthorized` — runtime-agnostic, used by `proxy.ts`.
         - `csv.ts`: `parseCsvRows` / `parseCsvRecords` — RFC 4180 CSV parsing (quoted fields containing commas or newlines, `""` escapes, CRLF, BOM). Shared by the upload form's file preview and the `/api/restore` route so neither hand-rolls a naive `split(',')`. `repairSplitAmounts` (applied by the upload form) rejoins money values like Citi's unquoted `-$ 2,021.24` that RFC 4180 splits on the thousands comma — only on rows wider than the header, so well-formed rows are untouched.
     - `openapi.ts`: Builds the OpenAPI 3.0.3 spec from all Zod schemas using `@asteasolutions/zod-to-openapi`.
 - `/__tests__`: Vitest unit tests mirroring the `lib/` structure.
@@ -179,6 +181,7 @@ See `features.md`.
     - `lib/utils/transferMatching.test.ts`: `couldPair` and `matchTransferPairs` (date window, same-account rejection, ambiguity).
     - `lib/utils/categoryUsage.test.ts`: `sumUsage`.
     - `lib/utils/text.test.ts`: `pluralize`.
+    - `lib/utils/basicAuth.test.ts`: env toggle, header parsing, credential check.
     - `lib/utils/activityStatus.test.ts`: `activityStatusClass`, `normalizeActivityStatus`.
     - `lib/api/backup.test.ts`: `tableExports` keys match `BACKUP_TABLES` in order.
     - `lib/api/transactionTotals.test.ts`: `summarizeTotals` (pure).
