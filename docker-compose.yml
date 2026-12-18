@@ -26,6 +26,8 @@ services:
       - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       - BASIC_AUTH_USER=${BASIC_AUTH_USER:-}
       - BASIC_AUTH_PASSWORD=${BASIC_AUTH_PASSWORD:-}
+      # Read-only login for the MCP endpoint (/api/mcp): the house_agent role, e.g. postgresql://house_agent:...@db:5432/spending
+      - MCP_DATABASE_URL=${MCP_DATABASE_URL:-}
     depends_on:
       db:
         condition: service_healthy
