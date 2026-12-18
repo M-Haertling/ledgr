@@ -27,6 +27,14 @@ This starts PostgreSQL and the app. Migrations run automatically on startup via
 
 The app is served at [http://localhost:3000](http://localhost:3000).
 
+#### Password protection
+
+Set `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` in `.env` and restart
+(`docker compose up -d`) to put the whole app — pages, `/api` and `/api-docs` —
+behind HTTP Basic auth. Leave either empty to turn it off. Basic auth sends the
+password with every request, so use HTTPS if the app is reachable beyond your LAN.
+API clients send the same credentials (e.g. `curl -u user:pass ...`).
+
 ### Local development
 
 1. Start a PostgreSQL instance and set `DATABASE_URL` in `.env`.

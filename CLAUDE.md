@@ -104,6 +104,9 @@ See `features.md`.
         - `/activities/[id]/updates/route.ts`: Add activity updates.
         - `/activity-updates/[id]/route.ts`: Edit/delete individual activity updates.
         - `/openapi.json/route.ts`: Serves the auto-generated OpenAPI 3.0.3 spec.
+        - `/mcp/route.ts`: MCP endpoint for agents (Streamable HTTP, stateless, JSON replies; GET/DELETE 405), e.g. the house chat agent in the life repo, which registers it in `apps/agent/apps.json`. Read-only tools from `lib/mcp/tools.ts`: `guide` (`docs/data.md`, then the live column list and each account's import status), `query` (one read-only SQL statement as `MCP_DATABASE_URL`, at most 500 rows, 15 s) and `spending` (`getGroupSpending` / `getMonthlyGroupSpending` + `splitSpending`, so totals match Reports). Behind the same Basic auth as everything else.
+- `/docs`: `data.md` — what the data means for agents (money direction, transfers, splits, the spending rule, dates, activities, example queries). The MCP `guide` tool serves it, and the Docker image copies `docs/` for that. **When a table, column or spending rule changes, update `docs/data.md` in the same change.**
+- `proxy.ts`: Next 16 proxy (formerly middleware) — HTTP Basic auth over every route except Next's static assets, when `BASIC_AUTH_USER` and `BASIC_AUTH_PASSWORD` are both set (passed through by `docker-compose.yml`; unset = auth off, e.g. the test stack). The check is the pure `lib/utils/basicAuth.ts`.
 - `/scripts`: Node.js utility scripts run outside the app.
     - `import.mjs`: CSV import script for bulk-loading transactions directly via pg.
     - `migrate.mjs`: Drizzle migration runner for applying schema migrations.
@@ -156,7 +159,9 @@ See `features.md`.
         - `topN.ts`: `splitTopN(totals, n)` — the n largest keys (largest first) and the rest, for folding a chart's long tail into "Other".
         - `chartColors.ts`: `distinctColors` — keeps each series' own category color but recolors later duplicates (two groups both orange) from `CHART_PALETTE`, so Reports lines/slices stay distinguishable. Applied to the over-time chart.
         - `uploadParsing.ts`: Pure upload parsing shared by the check and the import — `parseAmount` (`$1,234.50`, `-$ 2,021.24`, `(12.34)` and `12.34-` → negative), `parseUploadRows` (CSV rows + field→column mapping → parsed rows or failures with file line numbers; descriptions kept verbatim since they're part of the dedup key), `dedupKey` (date, cents, direction, description), `fileOccurrences`, `looksLikeBalanceLine`, and the template helpers `readTemplateConfig` (old flat configs still read), `buildTemplateConfig` (saves header names) and `applyTemplate` (matches columns by header name).
+        - `basicAuth.ts`: `basicAuthFromEnv`, `parseBasicAuthHeader` (UTF-8, colons allowed in the password), `constantTimeEqual`, `isAuthorized` — runtime-agnostic, used by `proxy.ts`.
         - `csv.ts`: `parseCsvRows` / `parseCsvRecords` — RFC 4180 CSV parsing (quoted fields containing commas or newlines, `""` escapes, CRLF, BOM). Shared by the upload form's file preview and the `/api/restore` route so neither hand-rolls a naive `split(',')`. `repairSplitAmounts` (applied by the upload form) rejoins money values like Citi's unquoted `-$ 2,021.24` that RFC 4180 splits on the thousands comma — only on rows wider than the header, so well-formed rows are untouched.
+    - `/mcp`: The agent endpoint's pieces. `protocol.ts`: pure `handleMcpMessage` (initialize with version negotiation, ping, tools/list, tools/call; tool failures come back as `isError` results; notifications get no reply). `readOnlySql.ts`: pure `checkReadOnlySql` (one SELECT/WITH/VALUES/TABLE/EXPLAIN statement, comments and quoted text ignored) and `runReadOnly` (pool on `MCP_DATABASE_URL`, `BEGIN READ ONLY`, `statement_timeout`, always rolled back). `tools.ts`: `SERVER_INFO`, `TOOLS`, `buildGuide`.
     - `openapi.ts`: Builds the OpenAPI 3.0.3 spec from all Zod schemas using `@asteasolutions/zod-to-openapi`.
 - `/__tests__`: Vitest unit tests mirroring the `lib/` structure.
     - `lib/utils/date.test.ts`: `parseDateOnly` / `formatDate` UTC-normalization tests, `monthLabelRange`.
@@ -179,21 +184,24 @@ See `features.md`.
     - `lib/utils/transferMatching.test.ts`: `couldPair` and `matchTransferPairs` (date window, same-account rejection, ambiguity).
     - `lib/utils/categoryUsage.test.ts`: `sumUsage`.
     - `lib/utils/text.test.ts`: `pluralize`.
+    - `lib/utils/basicAuth.test.ts`: env toggle, header parsing, credential check.
     - `lib/utils/activityStatus.test.ts`: `activityStatusClass`, `normalizeActivityStatus`.
     - `lib/api/backup.test.ts`: `tableExports` keys match `BACKUP_TABLES` in order.
     - `lib/api/transactionTotals.test.ts`: `summarizeTotals` (pure).
     - `lib/api/transactionFilters.test.ts`: `patternToLike` and `buildTransactionFilters` split-child visibility rules (drizzle mocked).
     - `lib/actions/transactions.test.ts`: `splitTransaction` validation + happy path (DB mocked).
     - `lib/schemas/rules.test.ts`, `lib/schemas/transactions.test.ts`: Zod schema validation tests.
+    - `lib/mcp/protocol.test.ts`: `handleMcpMessage` (initialize, notifications, tools/list, tool results and errors, JSON-RPC errors, ping). `lib/mcp/readOnlySql.test.ts`: `checkReadOnlySql`.
 - `vitest.config.ts`: Vitest configuration with native tsconfig path resolution.
 - `/drizzle`: SQL migration files and metadata.
 - `/public`: Static assets like icons and SVGs.
 - `docker-compose.yml`: Defines the PostgreSQL container and environment.
 - `drizzle.config.ts`: Drizzle Kit configuration for migrations.
 - `start.sh`: Container entrypoint — runs `migrate.mjs` then starts `server.js`. Ensures migrations apply automatically on every deploy.
-- `.env`: Local environment variables (DB credentials).
+- `.env`: Local environment variables (DB credentials, optional Basic auth, and `MCP_DATABASE_URL`: the read-only `house_agent` login for the MCP endpoint, host `db` from the container).
 
 # Database Notes
+- The role `house_agent` (created 2026-12-17 for the house chat agent) has SELECT on every table (and future tables owned by postgres, via default privileges), `default_transaction_read_only = on`, a 15 s statement timeout and 4 connections. Only the MCP endpoint uses it (`MCP_DATABASE_URL`). A new table owned by another role needs `GRANT SELECT ... TO house_agent`.
 - Migrations are tracked in `/drizzle`. Drizzle maintains a `__drizzle_migrations` table and only runs migrations that haven't been applied yet.
 - On Docker deploy, `start.sh` runs `node scripts/migrate.mjs` automatically before the app starts — no manual migration step needed.
 - `transactions` deduplicates on `(account_id, date, description, amount, is_credit, occurrence)` via a **partial unique index** `transactions_dedup` scoped to `parent_transaction_id IS NULL`, so split line items (children) are exempt and can share a key. `occurrence` (migration `0021_transaction_occurrence`) numbers identical top-level rows — 0 for the first, 1 for a second identical charge — so two real $5 coffees on one day both import while re-uploading the file still skips both; direction is in the key so a same-day purchase and refund don't collide. The upload assigns the next free occurrence per key, manual entry and the REST POST use `nextOccurrence`, Deduplicate groups on the full key, and backup/restore carry the column (old backups restore as 0). Upload still uses `ON CONFLICT DO NOTHING` (untargeted) as the guard against concurrent uploads.
