@@ -37,7 +37,7 @@ API clients send the same credentials (e.g. `curl -u user:pass ...`).
 
 ### Local development
 
-1. Start a PostgreSQL instance and set `DATABASE_URL` in `.env`.
+1. Copy `.env.example` to `.env` (git-ignored), start a PostgreSQL instance and set `DATABASE_URL` in `.env`.
 2. Install dependencies and run migrations:
    ```bash
    npm install
