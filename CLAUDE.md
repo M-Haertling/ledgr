@@ -198,7 +198,7 @@ See `features.md`.
 - `docker-compose.yml`: Defines the PostgreSQL container and environment.
 - `drizzle.config.ts`: Drizzle Kit configuration for migrations.
 - `start.sh`: Container entrypoint — runs `migrate.mjs` then starts `server.js`. Ensures migrations apply automatically on every deploy.
-- `.env`: Local environment variables (DB credentials, optional Basic auth, and `MCP_DATABASE_URL`: the read-only `house_agent` login for the MCP endpoint, host `db` from the container). **Git-ignored** (it was tracked until 2026-12-17, so the first commit's Postgres password is in the public history); `.env.example` lists the keys. Never commit secrets.
+- `.env`: Local environment variables (DB credentials, optional Basic auth, and `MCP_DATABASE_URL`: the read-only `house_agent` login for the MCP endpoint, host `db` from the container). **Git-ignored** (it was tracked until 2026-12-17, so the first commit's Postgres password is in the public history: owner decision 2026-12-17, change it with `ALTER USER` when the app moves to the home server); `.env.example` lists the keys. Never commit secrets.
 
 # Database Notes
 - The role `house_agent` (created 2026-12-17 for the house chat agent) has SELECT on every table (and future tables owned by postgres, via default privileges), `default_transaction_read_only = on`, a 15 s statement timeout and 4 connections. Only the MCP endpoint uses it (`MCP_DATABASE_URL`). A new table owned by another role needs `GRANT SELECT ... TO house_agent`.
