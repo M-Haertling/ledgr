@@ -26,7 +26,7 @@ const BASE_INSTRUCTIONS =
 export function serverInfoFor(caller: McpCaller): McpServerInfo {
   const scope = {
     read: ' Read-only for you.',
-    edit: ' You may also make everyday changes to transactions (categories, tags, notes, activity links, transfers). ' +
+    edit: ' You may also make everyday changes to transactions (categories, tags, notes, activity links, transfers) and create or update activities. ' +
       'Find the ids with `query` first, and say what you changed. Every change is logged with your name.',
     admin: ' You have full access: rules, activities, categories, tags, splits, accounts, uploads and deletes as well. ' +
       'Find the ids with `query` first, preview rules before saving them, and say what you changed. Every change is logged with your name.',
