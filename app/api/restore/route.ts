@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { eq, sql } from 'drizzle-orm';
 import {
   accounts, categories, categoryTags, tags, transactions, transactionTags, categorizationRules, ruleTags,
-  mappings, activities, uploads, activityUpdates, activityUpdateTransactions, activityTransactions,
+  mappings, activities, uploads, activityUpdates, activityUpdateTransactions, activityTransactions, mcpChanges,
 } from '@/lib/db/schema';
 import { NextResponse } from 'next/server';
 import { parseCsvRecords } from '@/lib/utils/csv';
@@ -19,6 +19,7 @@ const SERIAL_TABLES: Record<string, string> = {
   mappings: 'mappings',
   activities: 'activities',
   activity_updates: 'activity_updates',
+  mcp_changes: 'mcp_changes',
 };
 
 export async function POST(req: Request) {
@@ -253,6 +254,21 @@ export async function POST(req: Request) {
         await db.insert(activityTransactions).values({
           activityId: parseInt(r.activity_id),
           transactionId: parseInt(r.transaction_id),
+        }).onConflictDoNothing();
+        inserted++;
+      }
+      break;
+
+    case 'mcp_changes':
+      for (const r of rows) {
+        await db.insert(mcpChanges).values({
+          id: parseInt(r.id),
+          caller: r.caller,
+          tool: r.tool,
+          args: r.args ? JSON.parse(r.args) : {},
+          ok: r.ok === 'true',
+          result: r.result || null,
+          createdAt: r.created_at ? new Date(r.created_at) : new Date(),
         }).onConflictDoNothing();
         inserted++;
       }

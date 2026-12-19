@@ -302,3 +302,17 @@ export const activityTransactionsRelations = relations(activityTransactions, ({ 
     references: [transactions.id],
   }),
 }));
+
+// Every change an agent makes through the MCP endpoint (lib/mcp/writeTools.ts): who, which tool, the
+// arguments, and what it returned (for a category change, the previous categories, so it can be undone).
+export const mcpChanges = pgTable('mcp_changes', {
+  id: serial('id').primaryKey(),
+  caller: text('caller').notNull(),
+  tool: text('tool').notNull(),
+  args: jsonb('args').notNull(),
+  ok: boolean('ok').notNull(),
+  result: text('result'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+}, (table) => [
+  index('mcp_changes_created_at_idx').on(table.createdAt),
+]);

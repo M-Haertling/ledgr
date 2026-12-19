@@ -29,6 +29,7 @@ const QUICK_TABLES = [
   'activity_updates',
   'activity_update_transactions',
   'activity_transactions',
+  'mcp_changes',
   'drizzle.__drizzle_migrations',
 ];
 

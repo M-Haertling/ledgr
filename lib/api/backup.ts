@@ -157,4 +157,16 @@ export const tableExports: TableExport[] = [
       transaction_id: r.transactionId,
     })),
   },
+  {
+    key: 'mcp_changes',
+    rows: async () => (await db.query.mcpChanges.findMany()).map(r => ({
+      id: r.id,
+      caller: r.caller,
+      tool: r.tool,
+      args: JSON.stringify(r.args),
+      ok: r.ok,
+      result: r.result,
+      created_at: r.createdAt.toISOString(),
+    })),
+  },
 ];
