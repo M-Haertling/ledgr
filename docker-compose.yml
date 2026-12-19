@@ -30,6 +30,8 @@ services:
       - MCP_DATABASE_URL=${MCP_DATABASE_URL:-}
       # One token per agent for /api/mcp, name:scope:token (scope read, edit or admin), comma-separated; see lib/mcp/auth.ts
       - MCP_TOKENS=${MCP_TOKENS:-}
+      # The address the app is opened at from phones and other computers; MCP results link to it (lib/mcp/links.ts)
+      - APP_URL=${APP_URL:-}
     depends_on:
       db:
         condition: service_healthy

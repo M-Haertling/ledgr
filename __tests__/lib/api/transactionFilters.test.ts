@@ -149,3 +149,10 @@ describe('buildTransactionFilters tag inheritance', () => {
     expect(vi.mocked(or)).toHaveBeenCalled();
   });
 });
+
+describe('buildTransactionFilters ids', () => {
+  it('shows exactly the asked-for rows, line items and split parents included', () => {
+    const filters = buildTransactionFilters({ ids: [5, 6] }) as MockCondition[];
+    expect(filters).toEqual([{ kind: 'inArray', col: 'id' }]);
+  });
+});

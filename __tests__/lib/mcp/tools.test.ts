@@ -21,13 +21,16 @@ describe('toolsFor', () => {
     const read = names('read');
     const edit = names('edit');
     const admin = names('admin');
-    expect(read).toEqual(['guide', 'query', 'spending', 'preview_rule']);
-    expect(edit).toEqual(expect.arrayContaining([...read, 'set_category', 'tag_transactions', 'set_notes', 'link_activity', 'mark_transfer', 'save_activity']));
-    expect(edit).not.toContain('save_rule');
-    expect(edit).not.toContain('delete_activity');
-    expect(edit).not.toContain('delete_transaction');
+    expect(read).toEqual(['guide', 'query', 'spending', 'transactions', 'activities', 'transfer_candidates', 'preview_rule']);
+    expect(edit).toEqual(expect.arrayContaining([
+      ...read, 'set_category', 'tag_transactions', 'set_notes', 'link_activity', 'mark_transfer', 'save_activity',
+      'delete_activity', 'save_rule', 'apply_rules', 'save_category', 'delete_tag', 'split_transaction',
+    ]));
+    // The house chat never touches accounts, uploads, or adds and deletes transactions.
+    expect(admin.filter((n) => !edit.includes(n)).sort()).toEqual(
+      ['add_transaction', 'delete_account', 'delete_transaction', 'delete_upload', 'save_account'],
+    );
     expect(admin).toHaveLength(ALL_TOOLS.length);
-    expect(admin).toEqual(expect.arrayContaining(['save_rule', 'save_activity', 'delete_upload']));
   });
 
   it('has unique tool names', () => {
@@ -54,5 +57,6 @@ describe('toolsFor', () => {
   it('tells the caller its scope', () => {
     expect(serverInfoFor({ name: 'x', scope: 'read' }).instructions).toContain('Read-only');
     expect(serverInfoFor({ name: 'x', scope: 'admin' }).instructions).toContain('full access');
+    expect(serverInfoFor({ name: 'x', scope: 'edit' }).instructions).toContain('Not accounts');
   });
 });

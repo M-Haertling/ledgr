@@ -21,6 +21,8 @@ export type TransactionFilterOptions = {
   to?: Date;
   /** Only rows imported by this CSV upload (see the `uploads` table). */
   uploadId?: number;
+  /** Only these transactions, line items included (`/transactions?ids=1,2`: the links agents give out). */
+  ids?: number[];
   /** Include split line items (children). Defaults to false so only top-level rows show. */
   includeChildren?: boolean;
   /**
@@ -39,7 +41,7 @@ export type TransactionFilterOptions = {
  */
 export function buildTransactionFilters(opts: TransactionFilterOptions): SQL[] {
   const {
-    accountIds = [], categoryIds = [], tagIds = [], search, uncategorized, type, from, to, uploadId,
+    accountIds = [], categoryIds = [], tagIds = [], search, uncategorized, type, from, to, uploadId, ids = [],
     includeChildren, matchChildrenWhenFiltered,
   } = opts;
   const filters: SQL[] = [];
@@ -48,10 +50,12 @@ export function buildTransactionFilters(opts: TransactionFilterOptions): SQL[] {
   // A category/tag filter is the exception: the parent's category is cleared when
   // it is split, so only the children can match and they must be allowed through.
   const narrowedByCategoryOrTag = categoryIds.length > 0 || tagIds.length > 0;
-  const showChildren = includeChildren || (matchChildrenWhenFiltered && narrowedByCategoryOrTag);
+  // Rows asked for by id always show, line items too.
+  if (ids.length > 0) filters.push(inArray(transactions.id, ids));
+  const showChildren = includeChildren || ids.length > 0 || (matchChildrenWhenFiltered && narrowedByCategoryOrTag);
   if (!showChildren) {
     filters.push(isNull(transactions.parentTransactionId));
-  } else {
+  } else if (ids.length === 0) {
     // Once line items are visible, drop their parent or the same spend is counted
     // twice — the children already sum to the parent's amount. This matters for tag
     // filters in particular: tags live on the parent, so it matches right alongside

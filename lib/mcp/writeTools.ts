@@ -1,8 +1,8 @@
 /**
  * The MCP tools that change data. Each goes through the same actions the UI uses (`lib/actions`, `lib/api`), never
- * raw SQL, so rules, linked tags, splits and transfers behave as they do in the app. `edit` tools are the everyday
- * changes to transactions plus creating and updating activities (the house chat); `admin` tools are everything else (the full agent). The route logs every
- * call to `mcp_changes` (see `toolsFor` in `tools.ts`).
+ * raw SQL, so rules, linked tags, splits and transfers behave as they do in the app. `edit` (the house chat) is
+ * everything except accounts, uploads and adding or deleting transactions (owner decision 2026-12-18); those are
+ * `admin` (the full remote agent). The route logs every call to `mcp_changes` (see `toolsFor` in `tools.ts`).
  */
 import { z } from 'zod';
 import { eq, inArray } from 'drizzle-orm';
@@ -92,7 +92,7 @@ function formOf(values: Record<string, string | number | null | undefined>): For
   return f;
 }
 
-// ── edit: everyday changes to transactions ─────────────────────────────────────
+// ── edit: changes to transactions ─────────────────────────────────────
 
 const EDIT_TOOLS: ScopedTool[] = [
   tool('edit', 'set_category',
@@ -154,13 +154,23 @@ const EDIT_TOOLS: ScopedTool[] = [
     }),
 
   tool('edit', 'mark_transfer',
-    'Mark transactions as transfers between your own accounts (card payments, moves to savings): category cleared, left out of spending. With pair: [out_id, in_id] instead, link the two legs (same amount, opposite direction, different accounts, close dates). Returns what changed; undo with unmark_transfer.',
-    z.object({ transaction_ids: ids.optional(), pair: z.tuple([id, id]).optional() }),
-    async ({ transaction_ids, pair }) => {
-      if (pair) {
-        const linked = await linkTransferPairs([pair]);
-        if (!linked) throw new Error('Those two cannot be linked: they need the same amount, opposite directions, different accounts, close dates, and neither already paired or split');
-        return { linked: pair };
+    'Mark transactions as transfers between your own accounts (card payments, moves to savings): category cleared, left out of spending. ' +
+    'Or link the two legs of transfers with pairs: [[out_id, in_id], ...] (same amount, opposite direction, different accounts, within 5 days; ' +
+    'find them with transfer_candidates). Returns what changed; undo with unmark_transfer.',
+    z.object({ transaction_ids: ids.optional(), pairs: z.array(z.tuple([id, id])).min(1).max(500).optional() }),
+    async ({ transaction_ids, pairs }) => {
+      if (pairs) {
+        await linkTransferPairs(pairs);
+        const flat = pairs.flat();
+        const now = new Map((await db.select({ id: transactions.id, pair: transactions.transferPairId }).from(transactions)
+          .where(inArray(transactions.id, flat))).map((r) => [r.id, r.pair]));
+        const linked = pairs.filter(([a, b]) => now.get(a) === b && now.get(b) === a);
+        const notLinked = pairs.filter((p) => !linked.includes(p));
+        return {
+          linked,
+          notLinked,
+          ...(notLinked.length && { why: 'A pair links only with the same amount, opposite directions, different accounts, at most 5 days apart, and neither leg already paired, split or a line item.' }),
+        };
       }
       if (!transaction_ids) throw new Error('Give transaction_ids or pair');
       await requireTransactions(transaction_ids);
@@ -187,7 +197,7 @@ const READ_TOOLS: ScopedTool[] = [
     false),
 ];
 
-// ── admin: everything else (save_activity excepted) ─────────────────────────────────────────────────────
+// ── edit: organizing (rules, activities, categories, tags, splits) ─────────────────────────────────────────────────────
 
 const ActivityFields = z.object({
   id: id.optional().describe('Omit to create a new activity.'),
@@ -198,8 +208,8 @@ const ActivityFields = z.object({
   budget: z.number().nonnegative().nullable().optional(),
 });
 
-const ADMIN_TOOLS: ScopedTool[] = [
-  tool('admin', 'save_rule',
+const ORGANIZE_TOOLS: ScopedTool[] = [
+  tool('edit', 'save_rule',
     'Create (no id) or replace (id) an automation rule: transactions whose description matches pattern (case-insensitive, * wildcard), optionally only in account_id, get category_id and tag_ids. Higher priority wins. run: true also applies it to existing transactions now. Try preview_rule first.',
     z.object({
       id: id.optional(), pattern: z.string().min(1), category_id: id, account_id: id.nullable().default(null),
@@ -215,18 +225,16 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return r;
     }),
 
-  tool('admin', 'delete_rule', 'Delete an automation rule. Transactions it already categorized keep their category.',
+  tool('edit', 'delete_rule', 'Delete an automation rule. Transactions it already categorized keep their category.',
     z.object({ id }), async ({ id: ruleId }) => { await deleteRule(ruleId); return { deleted: ruleId }; }),
 
-  tool('admin', 'apply_rules',
+  tool('edit', 'apply_rules',
     'Run automation rules over existing transactions: rule_id runs one rule on everything it matches; otherwise scope uncategorized (default) or all (re-categorizes everything rules match). Returns how many changed.',
     z.object({ rule_id: id.optional(), scope: z.enum(['uncategorized', 'all']).default('uncategorized') }),
     async ({ rule_id, scope }) => ({
       changed: rule_id ? await runRule(rule_id) : scope === 'all' ? await applyRulesToAll() : await applyRulesToUncategorized(),
     })),
 
-  // edit, though it sits with the activity tools: the house chat may create and update activities (owner decision
-  // 2026-12-18); deleting them stays admin.
   tool('edit', 'save_activity',
     'Create (no id) or update (id) an activity: a project, trip or event with an optional budget. On update, fields left out keep their value; null clears.',
     ActivityFields,
@@ -253,11 +261,11 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { updated: a.id, previous: { name: cur.name, description: cur.description, status: cur.status, type: cur.type, budget: cur.budget } };
     }),
 
-  tool('admin', 'delete_activity', 'Delete an activity with its updates and transaction links (the transactions themselves stay).',
+  tool('edit', 'delete_activity', 'Delete an activity with its updates and transaction links (the transactions themselves stay).',
     z.object({ id }),
     async ({ id: aid }) => { await mustExist(activities, aid, 'activity'); await deleteActivity(aid, new FormData()); return { deleted: aid }; }),
 
-  tool('admin', 'add_activity_update',
+  tool('edit', 'add_activity_update',
     'Add a dated update (a note on progress) to an activity, optionally moving its status and linking transactions to the update.',
     z.object({ activity_id: id, content: z.string().trim().min(1), date, new_status: z.enum(ACTIVITY_STATUSES).optional(), transaction_ids: z.array(id).default([]) }),
     async ({ activity_id, content, date: d, new_status, transaction_ids }) => {
@@ -273,7 +281,7 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { activity_id, update_id: u.id };
     }),
 
-  tool('admin', 'delete_activity_update', 'Delete one activity update (its transaction links go with it).',
+  tool('edit', 'delete_activity_update', 'Delete one activity update (its transaction links go with it).',
     z.object({ id }),
     async ({ id: uid }) => {
       const [u] = await db.select({ activityId: activityUpdates.activityId }).from(activityUpdates).where(eq(activityUpdates.id, uid));
@@ -282,7 +290,7 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { deleted: uid };
     }),
 
-  tool('admin', 'save_category',
+  tool('edit', 'save_category',
     'Create (no id) or update (id) a category. parent_id makes it a child of a group (one level deep). On update, fields left out keep their value.',
     z.object({ id: id.optional(), name: z.string().trim().min(1).optional(), color: color.nullable().optional(), parent_id: id.nullable().optional() }),
     async (a) => {
@@ -305,12 +313,12 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { updated: a.id, previous: { name: cur.name, color: cur.color, parentId: cur.parentId } };
     }),
 
-  tool('admin', 'delete_category',
+  tool('edit', 'delete_category',
     'Delete a category: its transactions become uncategorized, its rules and tag links are deleted, its children become top-level.',
     z.object({ id }),
     async ({ id: cid }) => { await mustExist(categories, cid, 'category'); await deleteCategory(cid, new FormData()); return { deleted: cid }; }),
 
-  tool('admin', 'save_tag', 'Create (no id) or rename (id) a tag.',
+  tool('edit', 'save_tag', 'Create (no id) or rename (id) a tag.',
     z.object({ id: id.optional(), name: z.string().trim().min(1) }),
     async ({ id: tid, name }) => {
       if (!tid) return { created: true, ...(await createTagDirect(name)) };
@@ -319,11 +327,11 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { updated: tid };
     }),
 
-  tool('admin', 'delete_tag', 'Delete a tag and take it off every transaction, category and rule.',
+  tool('edit', 'delete_tag', 'Delete a tag and take it off every transaction, category and rule.',
     z.object({ id }),
     async ({ id: tid }) => { await mustExist(tags, tid, 'tag'); await deleteTag(tid, new FormData()); return { deleted: tid }; }),
 
-  tool('admin', 'link_tag_category',
+  tool('edit', 'link_tag_category',
     'Link a tag to a category so every transaction in it gets the tag (existing ones too), or unlink with unlink: true (remove_from_transactions also takes the tag off that category\'s transactions).',
     z.object({ tag_id: id, category_id: id, unlink: z.boolean().default(false), remove_from_transactions: z.boolean().default(false) }),
     async ({ tag_id, category_id, unlink, remove_from_transactions }) => {
@@ -334,7 +342,7 @@ const ADMIN_TOOLS: ScopedTool[] = [
         : { linked: true, transactionsTagged: await attachTagToCategory(tag_id, category_id) };
     }),
 
-  tool('admin', 'split_transaction',
+  tool('edit', 'split_transaction',
     'Itemize a transaction into line items that add up to its amount (at least two; each with its own category). Re-splitting replaces the line items. Reports count the items, not the parent.',
     z.object({
       transaction_id: id,
@@ -345,10 +353,15 @@ const ADMIN_TOOLS: ScopedTool[] = [
       return { split: transaction_id, items: items.length };
     }),
 
-  tool('admin', 'unsplit_transaction', 'Remove a transaction\'s line items and make it an ordinary, categorizable row again.',
+  tool('edit', 'unsplit_transaction', 'Remove a transaction\'s line items and make it an ordinary, categorizable row again.',
     z.object({ transaction_id: id }),
     async ({ transaction_id }) => { await requireTransactions([transaction_id]); await unsplitTransaction(transaction_id); return { unsplit: transaction_id }; }),
 
+];
+
+// ── admin: accounts, uploads, adding and deleting transactions ─────────────────
+
+const ADMIN_TOOLS: ScopedTool[] = [
   tool('admin', 'add_transaction',
     'Enter a transaction by hand (cash, or one missing from a bank export). amount is positive; is_credit true for money in.',
     z.object({ account_id: id, date, description: z.string().trim().min(1), amount: z.number().positive(), is_credit: z.boolean(), category_id: id.nullable().default(null), notes: z.string().nullable().default(null) }),
@@ -385,4 +398,4 @@ const ADMIN_TOOLS: ScopedTool[] = [
     async ({ id: uid }) => ({ deleted: uid, transactionsRemoved: await deleteUpload(uid) })),
 ];
 
-export const WRITE_TOOLS: ScopedTool[] = [...READ_TOOLS, ...EDIT_TOOLS, ...ADMIN_TOOLS];
+export const WRITE_TOOLS: ScopedTool[] = [...READ_TOOLS, ...EDIT_TOOLS, ...ORGANIZE_TOOLS, ...ADMIN_TOOLS];
