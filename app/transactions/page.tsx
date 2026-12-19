@@ -46,6 +46,8 @@ export default async function TransactionsPage({
   const from = range.from ? new Date(range.from) : undefined;
   const to = range.to ? new Date(range.to) : undefined;
   const uploadId = params.uploadId ? parseInt(params.uploadId as string) || undefined : undefined;
+  // Exactly these transactions: the links the MCP endpoint gives agents (lib/mcp/links.ts).
+  const ids = params.ids ? (params.ids as string).split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
 
   // Sorting
   const sortCol = (params.sortCol as string) || 'date';
@@ -78,6 +80,7 @@ export default async function TransactionsPage({
     from,
     to,
     uploadId,
+    ids,
     // Filtering by category/tag should surface split line items, since a split
     // parent's own category is cleared and only its children carry the category.
     matchChildrenWhenFiltered: true,

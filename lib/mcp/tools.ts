@@ -15,21 +15,25 @@ import { db } from '@/lib/db';
 import { mcpChanges } from '@/lib/db/schema';
 import { scopeAllows, type McpCaller } from '@/lib/mcp/auth';
 import { WRITE_TOOLS, schemaOf, type ScopedTool } from '@/lib/mcp/writeTools';
+import { READ_TOOLS_EXTRA } from '@/lib/mcp/readTools';
+import { withLink } from '@/lib/mcp/links';
 import type { McpServerInfo, McpTool } from '@/lib/mcp/protocol';
 
 const BASE_INSTRUCTIONS =
   "Michael's accounting app: bank and card transactions imported from CSV, categorized, with budgets for activities. " +
-  'Call `guide` once before writing SQL: it explains the tables, the spending rule and how current each account is. ' +
-  'Use `spending` for totals so they match the app.';
+  'Use `transactions` to find and describe transactions, `activities` for projects and trips, and `spending` for totals ' +
+  '(they match the app). For anything else, call `guide` once before writing SQL with `query`. ' +
+  'Results carry `url` links into the app (when it has a public address): give them to Michael as links.';
 
 /** Server info for a caller: what they may do is part of the instructions. */
 export function serverInfoFor(caller: McpCaller): McpServerInfo {
   const scope = {
     read: ' Read-only for you.',
-    edit: ' You may also make everyday changes to transactions (categories, tags, notes, activity links, transfers) and create or update activities. ' +
-      'Find the ids with `query` first, and say what you changed. Every change is logged with your name.',
-    admin: ' You have full access: rules, activities, categories, tags, splits, accounts, uploads and deletes as well. ' +
-      'Find the ids with `query` first, preview rules before saving them, and say what you changed. Every change is logged with your name.',
+    edit: ' You may also change data: categories, tags, notes, transfers, activities and their updates, rules, splits. ' +
+      'Not accounts, uploads, or adding and deleting transactions. Look things up with `transactions` and `activities` first, ' +
+      'preview rules before saving them, and say what you changed, with the `url` the result gives when there is one. Every change is logged with your name.',
+    admin: ' You have full access, accounts, uploads and adding or deleting transactions included. ' +
+      'Look things up with `transactions` and `activities` first, preview rules before saving them, and say what you changed, with the `url` the result gives when there is one. Every change is logged with your name.',
   }[caller.scope];
   return { name: 'accounting', version: '1.1.0', instructions: BASE_INSTRUCTIONS + scope };
 }
@@ -132,7 +136,7 @@ const READ_TOOLS: ScopedTool[] = [
 ];
 
 /** Every tool, each with the scope it needs. */
-export const ALL_TOOLS: ScopedTool[] = [...READ_TOOLS, ...WRITE_TOOLS];
+export const ALL_TOOLS: ScopedTool[] = [...READ_TOOLS, ...READ_TOOLS_EXTRA, ...WRITE_TOOLS];
 
 /** The read-only tools (what a caller without a token gets). */
 export const TOOLS: McpTool[] = toolsFor({ name: 'anonymous', scope: 'read' }, false);
@@ -156,7 +160,7 @@ export function toolsFor(caller: McpCaller, log = true): McpTool[] {
     inputSchema,
     run: !writes || !log ? run : async (args) => {
       try {
-        const result = await run(args);
+        const result = withLink(name, args, await run(args));
         await logChange(caller, name, args, true, result);
         return result;
       } catch (e) {

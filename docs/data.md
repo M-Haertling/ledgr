@@ -57,7 +57,10 @@ update it in the same change (see `CLAUDE.md`).
   which go through the app's own logic. `mcp_changes` logs every such call: `caller` (the token's name), `tool`,
   `args` (JSON), `ok`, and `result` (what the tool returned, e.g. `set_category`'s previous categories for undo),
   newest by `created_at`. Look here to answer "what did the chat change?" or to undo something.
-- Find ids with `query` before changing anything; after a change, re-query to confirm it.
+- Prefer the `transactions` and `activities` tools for lookups: they already join tags, transfer partners, line items
+  and activity links (a transaction can be linked to an activity directly or through one of its updates, and both
+  count). Use `query` for analysis they don't cover. After a change, look again to confirm it.
+- Results carry `url` links into the app when it has a public address; hand them to Michael with what you changed.
 
 ## Example queries
 
