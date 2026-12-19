@@ -22,8 +22,9 @@ describe('toolsFor', () => {
     const edit = names('edit');
     const admin = names('admin');
     expect(read).toEqual(['guide', 'query', 'spending', 'preview_rule']);
-    expect(edit).toEqual(expect.arrayContaining([...read, 'set_category', 'tag_transactions', 'set_notes', 'link_activity', 'mark_transfer']));
+    expect(edit).toEqual(expect.arrayContaining([...read, 'set_category', 'tag_transactions', 'set_notes', 'link_activity', 'mark_transfer', 'save_activity']));
     expect(edit).not.toContain('save_rule');
+    expect(edit).not.toContain('delete_activity');
     expect(edit).not.toContain('delete_transaction');
     expect(admin).toHaveLength(ALL_TOOLS.length);
     expect(admin).toEqual(expect.arrayContaining(['save_rule', 'save_activity', 'delete_upload']));

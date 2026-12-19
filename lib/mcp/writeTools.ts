@@ -1,7 +1,7 @@
 /**
  * The MCP tools that change data. Each goes through the same actions the UI uses (`lib/actions`, `lib/api`), never
  * raw SQL, so rules, linked tags, splits and transfers behave as they do in the app. `edit` tools are the everyday
- * changes to transactions (the house chat); `admin` tools are everything else (the full agent). The route logs every
+ * changes to transactions plus creating and updating activities (the house chat); `admin` tools are everything else (the full agent). The route logs every
  * call to `mcp_changes` (see `toolsFor` in `tools.ts`).
  */
 import { z } from 'zod';
@@ -187,7 +187,7 @@ const READ_TOOLS: ScopedTool[] = [
     false),
 ];
 
-// ── admin: everything else ─────────────────────────────────────────────────────
+// ── admin: everything else (save_activity excepted) ─────────────────────────────────────────────────────
 
 const ActivityFields = z.object({
   id: id.optional().describe('Omit to create a new activity.'),
@@ -225,7 +225,9 @@ const ADMIN_TOOLS: ScopedTool[] = [
       changed: rule_id ? await runRule(rule_id) : scope === 'all' ? await applyRulesToAll() : await applyRulesToUncategorized(),
     })),
 
-  tool('admin', 'save_activity',
+  // edit, though it sits with the activity tools: the house chat may create and update activities (owner decision
+  // 2026-12-18); deleting them stays admin.
+  tool('edit', 'save_activity',
     'Create (no id) or update (id) an activity: a project, trip or event with an optional budget. On update, fields left out keep their value; null clears.',
     ActivityFields,
     async (a) => {
