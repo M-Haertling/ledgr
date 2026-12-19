@@ -28,6 +28,8 @@ services:
       - BASIC_AUTH_PASSWORD=${BASIC_AUTH_PASSWORD:-}
       # Read-only login for the MCP endpoint (/api/mcp): the house_agent role, e.g. postgresql://house_agent:...@db:5432/spending
       - MCP_DATABASE_URL=${MCP_DATABASE_URL:-}
+      # One token per agent for /api/mcp, name:scope:token (scope read, edit or admin), comma-separated; see lib/mcp/auth.ts
+      - MCP_TOKENS=${MCP_TOKENS:-}
     depends_on:
       db:
         condition: service_healthy

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { basicAuthFromEnv, isAuthorized } from '@/lib/utils/basicAuth';
+import { bearerToken } from '@/lib/mcp/auth';
 
 // HTTP Basic auth for the whole app (pages, server actions, /api, /api-docs).
 // Enabled only when BASIC_AUTH_USER and BASIC_AUTH_PASSWORD are both set;
@@ -7,6 +8,12 @@ import { basicAuthFromEnv, isAuthorized } from '@/lib/utils/basicAuth';
 export function proxy(req: NextRequest) {
   const expected = basicAuthFromEnv(process.env);
   if (!expected) return NextResponse.next();
+
+  // Agents call /api/mcp with their own bearer token (MCP_TOKENS) instead of the Basic login;
+  // the route checks the token and its scope (lib/mcp/auth.ts).
+  if (req.nextUrl.pathname === '/api/mcp' && bearerToken(req.headers.get('authorization'))) {
+    return NextResponse.next();
+  }
 
   if (isAuthorized(req.headers.get('authorization'), expected)) {
     return NextResponse.next();

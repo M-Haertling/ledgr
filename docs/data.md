@@ -51,6 +51,14 @@ update it in the same change (see `CLAUDE.md`).
 - `uploads`: one row per CSV import with counts and the file's date span; `transactions.upload_id` links what it
   imported. `mappings` are saved column-mapping templates (not interesting for questions).
 
+## Changes made by agents
+
+- Agents with an `edit` or `admin` token can change data through the MCP tools (`set_category`, `save_rule`, ...),
+  which go through the app's own logic. `mcp_changes` logs every such call: `caller` (the token's name), `tool`,
+  `args` (JSON), `ok`, and `result` (what the tool returned, e.g. `set_category`'s previous categories for undo),
+  newest by `created_at`. Look here to answer "what did the chat change?" or to undo something.
+- Find ids with `query` before changing anything; after a change, re-query to confirm it.
+
 ## Example queries
 
 Spending by group in November 2026 (same numbers as Reports):

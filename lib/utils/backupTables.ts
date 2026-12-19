@@ -22,6 +22,7 @@ export const BACKUP_TABLES = [
   { key: 'activity_updates', label: 'Activity Updates', description: 'Updates and notes per activity' },
   { key: 'activity_update_transactions', label: 'Activity Update Transactions', description: 'Transaction links per activity update' },
   { key: 'activity_transactions', label: 'Activity Transactions', description: 'Transactions linked directly to an activity' },
+  { key: 'mcp_changes', label: 'Agent Changes', description: 'Log of changes agents made through the MCP endpoint' },
 ] as const;
 
 export type BackupTable = (typeof BACKUP_TABLES)[number];

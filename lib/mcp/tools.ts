@@ -1,6 +1,8 @@
 /**
- * The tools the accounting app offers agents over MCP (`app/api/mcp/route.ts`). Read-only: the guide, one SQL
- * query through the read-only login, and spending by the app's own definition so totals match Reports.
+ * The tools the accounting app offers agents over MCP (`app/api/mcp/route.ts`). Everyone gets the read tools: the
+ * guide, one SQL query through the read-only login, and spending by the app's own definition so totals match Reports.
+ * Callers with an `edit` or `admin` token (lib/mcp/auth.ts) also get the tools in `writeTools.ts`; `toolsFor` picks
+ * a caller's tools and logs every change to `mcp_changes`.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -9,24 +11,33 @@ import { getGroupSpending, getMonthlyGroupSpending } from '@/lib/api/spending';
 import { splitSpending } from '@/lib/utils/spending';
 import { parseDateOnly } from '@/lib/utils/date';
 import { runReadOnly, MAX_ROWS, STATEMENT_TIMEOUT_MS } from '@/lib/mcp/readOnlySql';
+import { db } from '@/lib/db';
+import { mcpChanges } from '@/lib/db/schema';
+import { scopeAllows, type McpCaller } from '@/lib/mcp/auth';
+import { WRITE_TOOLS, schemaOf, type ScopedTool } from '@/lib/mcp/writeTools';
 import type { McpServerInfo, McpTool } from '@/lib/mcp/protocol';
 
-export const SERVER_INFO: McpServerInfo = {
-  name: 'accounting',
-  version: '1.0.0',
-  instructions:
-    "Michael's accounting app: bank and card transactions imported from CSV, categorized, with budgets for activities. " +
-    'Read-only. Call `guide` once before writing SQL: it explains the tables, the spending rule and how current each account is. ' +
-    'Use `spending` for totals so they match the app.',
-};
+const BASE_INSTRUCTIONS =
+  "Michael's accounting app: bank and card transactions imported from CSV, categorized, with budgets for activities. " +
+  'Call `guide` once before writing SQL: it explains the tables, the spending rule and how current each account is. ' +
+  'Use `spending` for totals so they match the app.';
+
+/** Server info for a caller: what they may do is part of the instructions. */
+export function serverInfoFor(caller: McpCaller): McpServerInfo {
+  const scope = {
+    read: ' Read-only for you.',
+    edit: ' You may also make everyday changes to transactions (categories, tags, notes, activity links, transfers). ' +
+      'Find the ids with `query` first, and say what you changed. Every change is logged with your name.',
+    admin: ' You have full access: rules, activities, categories, tags, splits, accounts, uploads and deletes as well. ' +
+      'Find the ids with `query` first, preview rules before saving them, and say what you changed. Every change is logged with your name.',
+  }[caller.scope];
+  return { name: 'accounting', version: '1.1.0', instructions: BASE_INSTRUCTIONS + scope };
+}
+
+/** For the read-only default caller (tests, docs). */
+export const SERVER_INFO: McpServerInfo = serverInfoFor({ name: 'anonymous', scope: 'read' });
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
-
-/** Plain JSON Schema (draft 2020-12) for a zod object, without the `$schema` key some clients don't want. */
-function schemaOf(s: z.ZodType): Record<string, unknown> {
-  const { $schema: _ignored, ...rest } = z.toJSONSchema(s) as Record<string, unknown>;
-  return rest;
-}
 
 /** The guide file, then the live columns and each account's import status. */
 export async function buildGuide(): Promise<string> {
@@ -68,14 +79,16 @@ const SpendingArgs = z.object({
   account_ids: z.array(z.number().int()).optional().describe('Only these accounts (ids from the guide).'),
 });
 
-export const TOOLS: McpTool[] = [
+const READ_TOOLS: ScopedTool[] = [
   {
+    scope: 'read',
     name: 'guide',
     description: 'How the accounting data works: what the tables mean, the spending rule, example queries, the live column list, and how current each account is. Call once before writing SQL.',
     inputSchema: schemaOf(z.object({})),
     run: buildGuide,
   },
   {
+    scope: 'read',
     name: 'query',
     description: `Run one read-only SQL query (PostgreSQL) on the accounting database. Read the guide first. At most ${MAX_ROWS} rows; ${STATEMENT_TIMEOUT_MS / 1000} s limit. Returns JSON {columns, rows, rowCount, truncated}.`,
     inputSchema: schemaOf(QueryArgs),
@@ -85,6 +98,7 @@ export const TOOLS: McpTool[] = [
     },
   },
   {
+    scope: 'read',
     name: 'spending',
     description: 'Spending and income & credits for a period by the app\'s own definition (transfers and split parents left out, refunds net against their category), the same numbers as Reports. Totals per group or category, or per month.',
     inputSchema: schemaOf(SpendingArgs),
@@ -116,3 +130,39 @@ export const TOOLS: McpTool[] = [
     },
   },
 ];
+
+/** Every tool, each with the scope it needs. */
+export const ALL_TOOLS: ScopedTool[] = [...READ_TOOLS, ...WRITE_TOOLS];
+
+/** The read-only tools (what a caller without a token gets). */
+export const TOOLS: McpTool[] = toolsFor({ name: 'anonymous', scope: 'read' }, false);
+
+const MAX_LOGGED_RESULT = 20_000;
+
+/** Records one change; a failure to log never hides the change's own result. */
+async function logChange(caller: McpCaller, tool: string, args: Record<string, unknown>, ok: boolean, result: string) {
+  try {
+    await db.insert(mcpChanges).values({ caller: caller.name, tool, args, ok, result: result.slice(0, MAX_LOGGED_RESULT) });
+  } catch (e) {
+    console.error('mcp_changes: could not log', tool, 'by', caller.name, e);
+  }
+}
+
+/** The tools this caller's scope allows; those that change data are logged to mcp_changes. */
+export function toolsFor(caller: McpCaller, log = true): McpTool[] {
+  return ALL_TOOLS.filter((t) => scopeAllows(caller.scope, t.scope)).map(({ name, description, inputSchema, run, writes }) => ({
+    name,
+    description,
+    inputSchema,
+    run: !writes || !log ? run : async (args) => {
+      try {
+        const result = await run(args);
+        await logChange(caller, name, args, true, result);
+        return result;
+      } catch (e) {
+        await logChange(caller, name, args, false, e instanceof Error ? e.message : String(e));
+        throw e;
+      }
+    },
+  }));
+}
